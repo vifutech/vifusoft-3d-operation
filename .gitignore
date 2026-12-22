@@ -1,0 +1,8 @@
+.clasp.json
+**/.clasp.json
+.clasprc.json
+.env
+*.local.json
+secrets/
+.DS_Store
+Thumbs.db
