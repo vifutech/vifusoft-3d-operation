@@ -538,44 +538,29 @@ export class HubApi {
       .map((m) => String(m.name || '').replace(/^models\//, ''))
       .filter(isFreeTierTextModel);
 
-    const curated = GEMINI_MODELS.map((m) => m.id);
-    const candidateSet = new Set();
-    curated.forEach((id) => {
-      if (discovered.includes(id)) candidateSet.add(id);
+    const curatedIds = GEMINI_MODELS.map((m) => m.id);
+    const mergedIds = [];
+    curatedIds.forEach((id) => {
+      if (!discovered.length || discovered.includes(id)) {
+        if (!mergedIds.includes(id)) mergedIds.push(id);
+      }
     });
     discovered.forEach((id) => {
-      if (candidateSet.size < 8 && /(flash|hydrogen)/i.test(id)) candidateSet.add(id);
+      if (mergedIds.length < 8 && /(flash|hydrogen)/i.test(id) && !mergedIds.includes(id)) {
+        mergedIds.push(id);
+      }
     });
-    if (candidateSet.size === 0) {
-      curated.forEach((id) => candidateSet.add(id));
+    if (!mergedIds.length) {
+      curatedIds.forEach((id) => mergedIds.push(id));
     }
 
-    const available = [];
-    const blocked = [];
-    for (const id of Array.from(candidateSet)) {
-      try {
-        const res = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(id)}:generateContent?key=${encodeURIComponent(key)}`,
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              contents: [{ role: 'user', parts: [{ text: 'OK' }] }],
-              generationConfig: { maxOutputTokens: 2 },
-            }),
-          }
-        );
-        if (res.ok) {
-          available.push({ id, label: formatModelLabel(id), shortLabel: id.replace(/^gemini-/i, ''), freeTier: true });
-        } else {
-          const j = await res.json().catch(() => ({}));
-          blocked.push({ id, status: res.status, reason: j?.error?.message || `HTTP ${res.status}` });
-        }
-      } catch (err) {
-        blocked.push({ id, status: 0, reason: err.message || 'Lỗi mạng' });
-      }
-    }
-    return { ok: true, available, blocked };
+    const available = mergedIds.map((id) => ({
+      id,
+      label: formatModelLabel(id),
+      shortLabel: id.replace(/^gemini-/i, ''),
+      freeTier: true,
+    }));
+    return { ok: true, available, blocked: [] };
   }
 
   async probeFreeModels() {

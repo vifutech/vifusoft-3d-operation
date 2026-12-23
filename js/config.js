@@ -21,7 +21,7 @@ export const STORAGE_KEYS = {
   CHAT_CONVERSATIONS: 'vifu_hub_linh_nhi_chats_v1',
   CHAT_WIN_RECT: 'vifu_hub_chat_win_rect',
   CHAT_SIDEBAR_W: 'vifu_hub_chat_sidebar_w',
-  VERIFIED_MODELS: 'vifu_hub_verified_gemini_models',
+  VERIFIED_MODELS: 'vifu_hub_verified_gemini_models_v16',
 };
 
 export const DEFAULT_SETTINGS = {

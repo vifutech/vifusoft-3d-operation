@@ -337,9 +337,19 @@ export class AssistantModal {
 
   applyVerifiedModels(list = []) {
     if (!Array.isArray(list) || !list.length) return;
-    this.models = list;
+    const byId = new Map();
+    list.forEach((m) => {
+      if (m && m.id) byId.set(m.id, m);
+    });
+    // Ensure curated Free Tier models are never lost if API discovery returned only 1 item
+    if (byId.size < 2) {
+      GEMINI_MODELS.forEach((m) => {
+        if (!byId.has(m.id)) byId.set(m.id, m);
+      });
+    }
+    this.models = Array.from(byId.values());
     try {
-      localStorage.setItem(STORAGE_KEYS.VERIFIED_MODELS, JSON.stringify(list));
+      localStorage.setItem(STORAGE_KEYS.VERIFIED_MODELS, JSON.stringify(this.models));
     } catch {
       // ignore
     }

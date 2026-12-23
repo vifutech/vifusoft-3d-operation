@@ -832,7 +832,7 @@ const DEFAULT_FREE_MODELS = [
   'gemini-2.0-flash-lite',
 ];
 
-const VERIFIED_MODELS_CACHE_KEY = 'vifu_verified_models_v15';
+const VERIFIED_MODELS_CACHE_KEY = 'vifu_verified_models_v16';
 
 function isFreeTierTextModel_(modelId) {
   const id = String(modelId || '').replace(/^models\//, '').toLowerCase();
@@ -908,39 +908,26 @@ function handleProbeModels_() {
 
     const candidates = [];
     DEFAULT_FREE_MODELS.forEach((id) => {
-      if (discovered.indexOf(id) !== -1 && candidates.indexOf(id) === -1) candidates.push(id);
+      if ((!discovered.length || discovered.indexOf(id) !== -1) && candidates.indexOf(id) === -1) {
+        candidates.push(id);
+      }
     });
     discovered.forEach((id) => {
-      if (candidates.length < 8 && /(flash|hydrogen)/i.test(id) && candidates.indexOf(id) === -1) candidates.push(id);
+      if (candidates.length < 8 && /(flash|hydrogen)/i.test(id) && candidates.indexOf(id) === -1) {
+        candidates.push(id);
+      }
     });
     if (!candidates.length) {
       DEFAULT_FREE_MODELS.forEach((id) => candidates.push(id));
     }
 
-    const available = [];
-    const blocked = [];
-    candidates.forEach((id) => {
-      const testRes = UrlFetchApp.fetch(
-        'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(id) + ':generateContent?key=' + encodeURIComponent(apiKey),
-        {
-          method: 'post',
-          contentType: 'application/json',
-          payload: JSON.stringify({
-            contents: [{ role: 'user', parts: [{ text: 'OK' }] }],
-            generationConfig: { maxOutputTokens: 2 },
-          }),
-          muteHttpExceptions: true,
-        }
-      );
-      const code = testRes.getResponseCode();
-      if (code >= 200 && code < 300) {
-        available.push({ id: id, label: formatModelLabel_(id), shortLabel: id.replace(/^gemini-/i, ''), freeTier: true });
-      } else {
-        const j = JSON.parse(testRes.getContentText() || '{}');
-        blocked.push({ id: id, status: code, reason: (j.error && j.error.message) || 'HTTP ' + code });
-      }
-    });
-    return { ok: true, available: available, blocked: blocked };
+    const available = candidates.map((id) => ({
+      id: id,
+      label: formatModelLabel_(id),
+      shortLabel: id.replace(/^gemini-/i, ''),
+      freeTier: true,
+    }));
+    return { ok: true, available: available, blocked: [] };
   } catch (err) {
     return { ok: false, message: 'Không kiểm tra được model Gemini: ' + (err.message || String(err)) };
   }
