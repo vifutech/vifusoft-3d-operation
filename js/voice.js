@@ -13,7 +13,7 @@ const SpeechRecognitionCtor =
 
 export class VoiceController {
   constructor({
-    assistantName = 'Elon Musk',
+    assistantName = 'Linh Nhi',
     wakeEnabled = false,
     ttsEnabled = false,
     onWake = () => {},
@@ -23,7 +23,7 @@ export class VoiceController {
     onError = () => {},
     onWakeDisabled = () => {},
   } = {}) {
-    this.assistantName = String(assistantName || 'Elon Musk').trim() || 'Elon Musk';
+    this.assistantName = String(assistantName || 'Linh Nhi').trim() || 'Linh Nhi';
     this.wakeEnabled = Boolean(wakeEnabled);
     this.ttsEnabled = Boolean(ttsEnabled);
     this.onWake = onWake;
@@ -134,19 +134,16 @@ export class VoiceController {
         aliases.add(`${firstWord} oi`);
       }
     }
-    // Common Vietnamese Speech-to-Text phonetic variants for "Elon Musk"
-    if (base.includes('elon')) {
+    // Common Vietnamese Speech-to-Text phonetic variants for "Linh Nhi"
+    if (base.includes('linh')) {
       [
-        'elon musk',
-        'hey elon musk',
-        'elon musk oi',
-        'hey elon',
-        'elon oi',
-        'elon',
-        'i lon mat',
-        'y lon mat',
-        'e lon mat',
-        'i lon',
+        'linh nhi',
+        'hey linh nhi',
+        'chao linh nhi',
+        'linh nhi oi',
+        'linh oi',
+        'linh nhi a',
+        'ninh nhi',
       ].forEach((v) => aliases.add(v));
     }
     return Array.from(aliases).sort((a, b) => b.length - a.length);

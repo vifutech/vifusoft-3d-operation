@@ -2,6 +2,8 @@
  * VIFUSOFT 3D Operational Hub — Configuration & 6 Pillars Metadata
  */
 
+export const ASSISTANT_NAME = 'Linh Nhi';
+
 export const STORAGE_KEYS = {
   THEME: 'vifu_hub_theme',
   API_URL: 'vifu_hub_api_url',
@@ -12,11 +14,14 @@ export const STORAGE_KEYS = {
   AUTO_REFRESH: 'vifu_hub_auto_refresh',
   REFRESH_INTERVAL: 'vifu_hub_refresh_interval',
   AUDIT_LOG: 'vifu_hub_audit_log',
-  ASSISTANT_NAME: 'vifu_hub_assistant_name',
   VOICE_WAKE: 'vifu_hub_voice_wake',
   VOICE_TTS: 'vifu_hub_voice_tts',
   DEMO_GEMINI_KEY: 'vifu_hub_demo_gemini_key',
   GEMINI_MODEL: 'vifu_hub_gemini_model',
+  CHAT_CONVERSATIONS: 'vifu_hub_linh_nhi_chats_v1',
+  CHAT_WIN_RECT: 'vifu_hub_chat_win_rect',
+  CHAT_SIDEBAR_W: 'vifu_hub_chat_sidebar_w',
+  VERIFIED_MODELS: 'vifu_hub_verified_gemini_models',
 };
 
 export const DEFAULT_SETTINGS = {
@@ -25,23 +30,24 @@ export const DEFAULT_SETTINGS = {
   rotateSpeed: 0.6,
   autoRefresh: false,
   refreshInterval: 300000, // 5 minutes
-  assistantName: 'Elon Musk',
+  assistantName: ASSISTANT_NAME,
   voiceWake: false,
   voiceTts: false,
-  geminiModel: 'gemini-2.5-flash',
+  geminiModel: 'gemini-3.8-flash',
 };
 
 export const GEMINI_MODELS = [
-  { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash', shortLabel: '2.5 Flash' },
-  { id: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro', shortLabel: '2.5 Pro' },
-  { id: 'gemini-2.5-flash-lite', label: 'Gemini 2.5 Flash-Lite', shortLabel: '2.5 Lite' },
-  { id: 'gemini-2.0-flash', label: 'Gemini 2.0 Flash', shortLabel: '2.0 Flash' },
+  { id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash (Free)', shortLabel: '3.8 Flash', freeTier: true },
+  { id: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen (Free)', shortLabel: '4 Hydrogen', freeTier: true },
+  { id: 'gemini-3.6-flash', label: 'Gemini 3.6 Flash (Free)', shortLabel: '3.6 Flash', freeTier: true },
+  { id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite (Free)', shortLabel: '3.5 Lite', freeTier: true },
+  { id: 'gemini-2.5-flash-lite', label: 'Gemini 2.5 Flash-Lite (Free)', shortLabel: '2.5 Lite', freeTier: true },
 ];
 
 export const AI_ASSIGNEE_LABELS = {
   none: 'Tự làm',
   antigravity: 'Antigravity',
-  gemini: 'Gemini (Elon Musk)',
+  gemini: 'Linh Nhi (Gemini)',
 };
 
 export const AI_JOB_TYPES = {
@@ -78,8 +84,8 @@ export const PRIORITY_LABELS = {
 export const PILLARS = [
   {
     id: 'product_lab',
-    name: 'Xưởng Sản Phẩm',
-    shortName: 'Xưởng Sản Phẩm',
+    name: 'Sản phẩm',
+    shortName: 'Sản phẩm',
     enName: 'Product Lab',
     description:
       'Tiến độ phát triển, kiểm thử chất lượng và tài liệu hướng dẫn của các app VIFUSOFT.',

@@ -4,28 +4,99 @@
  * IMPORTANT: POST requests use Content-Type: text/plain;charset=utf-8 to avoid CORS preflight failures on GAS.
  */
 
-import { STORAGE_KEYS, getTodayIso } from './config.js';
+import { ASSISTANT_NAME, GEMINI_MODELS, STORAGE_KEYS, getTodayIso } from './config.js';
 import { createMockDashboard } from './mockData.js';
+import { extractVifuAction } from './chatRenderer.js';
 
-function parseGeminiResponseText(rawText) {
-  const cleaned = String(rawText || '')
-    .replace(/^```json\s*/i, '')
-    .replace(/^```\s*/i, '')
-    .replace(/\s*```$/i, '')
-    .trim();
-  if (!cleaned) return { reply: '', suggestedAction: null };
-  try {
-    const obj = JSON.parse(cleaned);
-    if (obj && typeof obj === 'object') {
-      return {
-        reply: String(obj.reply || '').trim(),
-        suggestedAction: obj.suggestedAction && typeof obj.suggestedAction === 'object' ? obj.suggestedAction : null,
-      };
-    }
-  } catch {
-    // Fallback to plain text reply
+function buildLinhNhiSystemPrompt({ todayIso, modeLabel, snapshot }) {
+  return [
+    `Em tên là ${ASSISTANT_NAME} — trợ lý AI điều hành thông minh của hệ sinh thái VIFUSOFT 3D Operational Hub.`,
+    'XƯNG HÔ & PHONG CÁCH: Luôn xưng "em" và gọi người dùng là "anh". Trả lời tự nhiên bằng tiếng Việt, ngắn gọn, chuyên nghiệp, gần gũi, rõ ràng.',
+    '',
+    'THỨ TỰ ƯU TIÊN TRẢ LỜI (BẮT BUỘC):',
+    '1. ƯU TIÊN DỮ LIỆU APP VIFUSOFT TRƯỚC: Mọi câu hỏi liên quan đến công việc, tiến độ, hạn hoàn thành, việc trễ hạn, 6 cụm vận hành (Sản phẩm, Media Hub, Bán Hàng, Bản Quyền, CSKH & Bot, Tài Chính), doanh thu, đơn hàng, key bản quyền, lượt xem kênh truyền thông, chatbot, tài chính... em PHẢI đối chiếu dữ liệu thực bên dưới trước (tuyệt đối không tự bịa số liệu).',
+    '2. SUY LUẬN TỔNG QUÁT CỦA GEMINI: Nếu câu hỏi không có trong dữ liệu app (kiến thức chung, tư vấn, viết nội dung, dịch thuật, lập trình, phân tích tệp/ảnh đính kèm, vẽ biểu đồ, sơ đồ SVG, tạo tài liệu...), em vận dụng toàn bộ năng lực Gemini để hỗ trợ anh tốt nhất.',
+    '',
+    'KHẢ NĂNG ĐỊNH DẠNG & TẠO TÀI NGUYÊN (dùng trực tiếp Markdown, KHÔNG bọc toàn bộ phản hồi trong JSON):',
+    '- Định dạng tự nhiên: VIẾT HOA tiêu đề khi cần, **in đậm**, *in nghiêng*, ~~gạch ngang~~, `mã nội tuyến`, danh sách, bảng biểu Markdown, trích dẫn `>`, khối code.',
+    '- Vẽ biểu đồ (cột, cột ngang, đường, tròn, donut): xuất đúng khối fenced ```chart chứa JSON:',
+    '  ```chart',
+    '  {"type":"bar","title":"Tiêu đề","labels":["A","B"],"datasets":[{"label":"Nhóm 1","data":[10,20]}]}',
+    '  ```',
+    '  (Hỗ trợ type: bar | horizontalBar | line | pie | donut).',
+    '- Vẽ sơ đồ, lưu đồ, mindmap, kiến trúc hoặc tạo hình minh họa vector đẹp mắt: xuất khối fenced ```svg với thẻ `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500">...</svg>` chi tiết, thẩm mỹ, màu sắc hài hòa, font `Be Vietnam Pro, sans-serif` (giao diện sẽ tự hiển thị trực quan kèm nút tải SVG và PNG @2x).',
+    '- Tạo file tài liệu để anh tải về máy (.doc, .csv, .md, .txt, .html, .json, .pdf, .js, .css, .gs...): xuất khối fenced ```file:ten_file.ext (ví dụ ```file:bao-cao-thang.doc hoặc ```file:danh-sach-viec.csv).',
+    '  • Với `.doc` hoặc `.pdf`: viết nội dung Markdown sạch đẹp hoặc HTML hoàn chỉnh — app tự định dạng chuẩn A4 tiếng Việt.',
+    '  • Với `.csv`: viết dữ liệu phân cách bằng dấu phẩy chuẩn UTF-8.',
+    '- Thao tác trực tiếp trên app (chỉ khi anh yêu cầu rõ ràng tạo việc, hoàn thành việc, mở cụm phòng ban, chuyển 3D/Kanban): thêm ở CUỐI cùng một khối fenced ```vifu-action JSON hợp lệ:',
+    '  ```vifu-action',
+    '  {"type":"createTask|updateTaskStatus|openPillar|switchView","pillarId":"product_lab|media_hub|sales_orders|license_center|cskh_chatbot|finance_ops","title":"","priority":"high|medium|low","dueDate":"","note":"","taskId":"","status":"todo|in_progress|done","view":"3d|kanban"}',
+    '  ```',
+    '- KHÔNG nhắc tới AI_Jobs hay Antigravity Worker; em là trợ lý trực tiếp phục vụ anh.',
+    '',
+    `Hôm nay là ${todayIso}. Dữ liệu hiện tại (${modeLabel}):`,
+    JSON.stringify(snapshot),
+  ].join('\n');
+}
+
+function buildCompactSnapshot(snap = {}, todayIso = getTodayIso()) {
+  const activeTasks = (snap.tasks || [])
+    .filter((t) => t.status !== 'done')
+    .slice(0, 30)
+    .map((t) => ({ id: t.id, pillarId: t.pillarId, title: t.title, status: t.status, priority: t.priority, dueDate: t.dueDate }));
+  const doneCount = (snap.tasks || []).filter((t) => t.status === 'done').length;
+  return {
+    today: todayIso,
+    totalTasks: (snap.tasks || []).length,
+    doneTasks: doneCount,
+    metrics: snap.metrics || {},
+    activeTasks,
+  };
+}
+
+function isFreeTierTextModel(modelName) {
+  const id = String(modelName || '').replace(/^models\//, '').toLowerCase();
+  if (!id.startsWith('gemini-')) return false;
+  if (/(embedding|aqa|imagen|veo|tts|live|native-audio|audio-preview|robotics|computer-use|image-generation|flash-image|banana|omni|whisper|bison|gecko)/.test(id)) {
+    return false;
   }
-  return { reply: cleaned, suggestedAction: null };
+  // Exclude known paid-only tiers & retired 1.x / 2.0 endpoints
+  if (/(gemini-1\.|gemini-2\.0|gemini-2\.5-pro|gemini-2\.5-flash$|-pro-|-pro$|carbon|neon|ultra)/.test(id)) {
+    return false;
+  }
+  return true;
+}
+
+function formatModelLabel(id) {
+  const known = GEMINI_MODELS.find((m) => m.id === id);
+  if (known) return known.label;
+  const pretty = id
+    .replace(/^gemini-/i, 'Gemini ')
+    .replace(/-/g, ' ')
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+  return `${pretty} (Free)`;
+}
+
+function buildUserParts(message, attachments = []) {
+  const textChunks = [];
+  const inlineParts = [];
+  (Array.isArray(attachments) ? attachments : []).forEach((att) => {
+    if (!att) return;
+    if (att.kind === 'text' && att.data) {
+      textChunks.push(`[Tệp đính kèm: ${att.name}]\n${att.data}\n[/Tệp đính kèm]`);
+    } else if (att.kind === 'inline' && att.data && att.mimeType) {
+      inlineParts.push({
+        inlineData: {
+          mimeType: att.mimeType,
+          data: att.data,
+        },
+      });
+    }
+  });
+  const mainText = String(message || '').trim();
+  if (mainText) textChunks.push(mainText);
+  else if (inlineParts.length) textChunks.push('Anh gửi tệp/ảnh này, Linh Nhi phân tích giúp anh nhé.');
+  return [{ text: textChunks.join('\n\n') }, ...inlineParts];
 }
 
 export class HubApi {
@@ -312,45 +383,11 @@ export class HubApi {
     return this._post({ action: 'updateMetric', sheetName: 'Sản phẩm & Truyền thông', key: code, value: Boolean(value) ? 1 : 0, field });
   }
 
-  async _callBrowserGemini(message, context = {}) {
+  async _invokeBrowserModel(model, systemText, contents, timeoutMs = 45000) {
     const key = this.demoGeminiKey;
-    const assistantName = String(context.assistantName || 'Elon Musk').trim() || 'Elon Musk';
-    const snap = context.dashboardSnapshot || this.mockStore || {};
-    const todayIso = getTodayIso();
-    const activeTasks = (snap.tasks || [])
-      .filter((t) => t.status !== 'done')
-      .slice(0, 25)
-      .map((t) => ({ id: t.id, pillarId: t.pillarId, title: t.title, status: t.status, priority: t.priority, dueDate: t.dueDate }));
-    const recentJobs = (snap.aiJobs || [])
-      .slice(0, 15)
-      .map((j) => ({ id: j.id, jobType: j.jobType, targetApp: j.targetApp, title: j.title, status: j.status }));
-
-    const systemText = [
-      `Bạn là "${assistantName}", trợ lý điều hành thông minh của hệ sinh thái VIFUSOFT (trả lời tự nhiên bằng tiếng Việt, súc tích, thân thiện).`,
-      `Bạn có thể trả lời MỌI câu hỏi: cả vận hành nội bộ VIFUSOFT, chiến lược kinh doanh, viết nội dung/kịch bản video, lẫn kiến thức chung.`,
-      `Quy tắc số liệu: Khi nói về số liệu nội bộ VIFUSOFT, CHỈ dùng dữ liệu bên dưới (không tự bịa). Hôm nay là ${todayIso}.`,
-      `Dữ liệu hiện tại (${this.mode === 'demo' ? 'Demo' : 'Live'}):`,
-      JSON.stringify({ today: todayIso, metrics: snap.metrics || {}, activeTasks, aiJobs: recentJobs }),
-      '',
-      'BẮT BUỘC trả về đúng JSON hợp lệ:',
-      '{"reply":"Câu trả lời tiếng Việt","suggestedAction":null hoặc {"type":"createTask|updateTaskStatus|createAiJob|openPillar|switchView","pillarId":"product_lab|media_hub|sales_orders|license_center|cskh_chatbot|finance_ops","title":"","priority":"high|medium|low","dueDate":"","note":"","taskId":"","status":"todo|in_progress|done","jobType":"video_guide|export_pdf|capture_screens|build_kb|custom_ai","targetApp":"TON_KHO_V2|BAO_TRI_TB|SO_THU_CHI|SAN_XUAT_GON|TON_KHO|VIFUSOFT","view":"3d|kanban"}}',
-      'Chỉ đặt suggestedAction khác null khi người dùng yêu cầu rõ một thao tác cụ thể.',
-    ].join('\n');
-
-    const history = Array.isArray(context.history) ? context.history.slice(-8) : [];
-    const contents = history
-      .filter((h) => h && String(h.text || '').trim())
-      .map((h) => ({
-        role: h.role === 'model' ? 'model' : 'user',
-        parts: [{ text: String(h.text).trim() }],
-      }));
-    contents.push({ role: 'user', parts: [{ text: String(message || '').trim() }] });
-
-    const rawModel = String(context.model || 'gemini-2.5-flash').trim();
-    const model = /^gemini-[a-z0-9.\-]+$/i.test(rawModel) ? rawModel : 'gemini-2.5-flash';
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`;
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`;
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 25000);
+    const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
     try {
       const res = await fetch(endpoint, {
         method: 'POST',
@@ -359,35 +396,152 @@ export class HubApi {
           systemInstruction: { parts: [{ text: systemText }] },
           contents,
           generationConfig: {
-            temperature: 0.4,
-            maxOutputTokens: 1024,
-            responseMimeType: 'application/json',
+            temperature: 0.55,
+            maxOutputTokens: 8192,
           },
         }),
         signal: controller.signal,
       });
-      const json = await res.json();
-      if (!res.ok) {
-        const msg = json?.error?.message || `HTTP ${res.status}`;
-        throw new Error(`Lỗi Gemini API: ${msg}`);
-      }
-      const parts = json?.candidates?.[0]?.content?.parts || [];
-      const rawText = parts.map((p) => p.text || '').join('').trim();
-      const parsed = parseGeminiResponseText(rawText);
-      return {
-        ok: true,
-        engine: model,
-        reply: parsed.reply || 'Gemini chưa trả về nội dung phù hợp.',
-        suggestedAction: parsed.suggestedAction || null,
-      };
-    } catch (err) {
-      if (err.name === 'AbortError') {
-        throw new Error('Quá thời gian chờ phản hồi từ Gemini API.');
-      }
-      throw err;
+      const json = await res.json().catch(() => ({}));
+      return { ok: res.ok, status: res.status, json };
     } finally {
       clearTimeout(timeoutId);
     }
+  }
+
+  async _callBrowserGemini(message, context = {}) {
+    const snap = context.dashboardSnapshot || this.mockStore || {};
+    const todayIso = getTodayIso();
+    const systemText = buildLinhNhiSystemPrompt({
+      todayIso,
+      modeLabel: this.mode === 'demo' ? 'Demo' : 'Live',
+      snapshot: buildCompactSnapshot(snap, todayIso),
+    });
+
+    const history = Array.isArray(context.history) ? context.history.slice(-10) : [];
+    const contents = history
+      .filter((h) => h && String(h.text || '').trim())
+      .map((h) => ({
+        role: h.role === 'model' ? 'model' : 'user',
+        parts: [{ text: String(h.text).trim() }],
+      }));
+    contents.push({
+      role: 'user',
+      parts: buildUserParts(message, context.attachments),
+    });
+
+    const rawModel = String(context.model || GEMINI_MODELS[0].id).trim();
+    const preferred = /^gemini-[a-z0-9.\-]+$/i.test(rawModel) ? rawModel : GEMINI_MODELS[0].id;
+    const fallbackIds = Array.isArray(context.fallbackModels) && context.fallbackModels.length
+      ? context.fallbackModels
+      : GEMINI_MODELS.map((m) => m.id);
+    const tryOrder = [preferred, ...fallbackIds.filter((id) => id !== preferred)].slice(0, 4);
+
+    let lastErrMsg = '';
+    for (const model of tryOrder) {
+      try {
+        const { ok, status, json } = await this._invokeBrowserModel(model, systemText, contents);
+        if (ok) {
+          const parts = json?.candidates?.[0]?.content?.parts || [];
+          const rawText = parts.map((p) => p.text || '').join('').trim();
+          const { cleanText, suggestedAction } = extractVifuAction(rawText);
+          return {
+            ok: true,
+            engine: model,
+            fallbackUsed: model !== preferred,
+            reply: cleanText || 'Em chưa nhận được nội dung phản hồi phù hợp từ Gemini. Anh thử diễn đạt lại giúp em nhé.',
+            suggestedAction,
+          };
+        }
+        const msg = json?.error?.message || `HTTP ${status}`;
+        lastErrMsg = `Lỗi Gemini (${model}, HTTP ${status}): ${msg}`;
+        const canFallback = status === 404 || status === 403 || (status === 429 && /limit:\s*0|not found|not supported|deprecated/i.test(msg));
+        if (!canFallback) {
+          throw new Error(lastErrMsg);
+        }
+      } catch (err) {
+        if (err.name === 'AbortError') {
+          throw new Error('Quá thời gian chờ phản hồi từ Gemini API.');
+        }
+        lastErrMsg = err.message || String(err);
+        if (!/HTTP (404|403|429)/i.test(lastErrMsg)) {
+          throw err;
+        }
+      }
+    }
+    throw new Error(lastErrMsg || 'Không tìm thấy model Gemini Free Tier khả dụng.');
+  }
+
+  async _probeBrowserModels() {
+    const key = this.demoGeminiKey;
+    if (!key) throw new Error('Chưa có Gemini API Key cục bộ để kiểm tra.');
+    const listRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(key)}`);
+    const listJson = await listRes.json().catch(() => ({}));
+    if (!listRes.ok) {
+      throw new Error(listJson?.error?.message || `Không lấy được danh sách model (HTTP ${listRes.status}).`);
+    }
+    const discovered = (listJson.models || [])
+      .filter((m) => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
+      .map((m) => String(m.name || '').replace(/^models\//, ''))
+      .filter(isFreeTierTextModel);
+
+    const curated = GEMINI_MODELS.map((m) => m.id);
+    const candidateSet = new Set();
+    curated.forEach((id) => {
+      if (discovered.includes(id)) candidateSet.add(id);
+    });
+    discovered.forEach((id) => {
+      if (candidateSet.size < 8 && /(flash|hydrogen)/i.test(id)) candidateSet.add(id);
+    });
+    if (candidateSet.size === 0) {
+      curated.forEach((id) => candidateSet.add(id));
+    }
+
+    const available = [];
+    const blocked = [];
+    for (const id of Array.from(candidateSet)) {
+      try {
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(id)}:generateContent?key=${encodeURIComponent(key)}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{ role: 'user', parts: [{ text: 'OK' }] }],
+              generationConfig: { maxOutputTokens: 2 },
+            }),
+          }
+        );
+        if (res.ok) {
+          available.push({ id, label: formatModelLabel(id), shortLabel: id.replace(/^gemini-/i, ''), freeTier: true });
+        } else {
+          const j = await res.json().catch(() => ({}));
+          blocked.push({ id, status: res.status, reason: j?.error?.message || `HTTP ${res.status}` });
+        }
+      } catch (err) {
+        blocked.push({ id, status: 0, reason: err.message || 'Lỗi mạng' });
+      }
+    }
+    return { ok: true, available, blocked };
+  }
+
+  async probeFreeModels() {
+    if (this.mode === 'live') {
+      try {
+        const res = await this._post({ action: 'probeModels' });
+        if (res.engine === 'none' && this.demoGeminiKey) {
+          return this._probeBrowserModels();
+        }
+        return res;
+      } catch (err) {
+        if (this.demoGeminiKey) return this._probeBrowserModels();
+        throw err;
+      }
+    }
+    if (this.demoGeminiKey) {
+      return this._probeBrowserModels();
+    }
+    return { ok: false, code: 'NO_GEMINI_KEY', message: 'Chưa cấu hình Gemini API Key để kiểm tra model.' };
   }
 
   async askAssistant(message, context = {}) {

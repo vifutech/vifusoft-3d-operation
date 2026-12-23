@@ -20,7 +20,8 @@ apps/OPERATIONAL_HUB/
 │   ├── buildings.js            # Nạp 7 ảnh công trình & ghép biểu tượng nhận dạng lớn trên đỉnh mái
 │   ├── scene3d.js              # Engine Three.js ngân hà quang phổ VIFUSOFT, hành tinh & sao băng
 │   ├── kanban.js               # Bảng Kanban 2D kéo-thả đồng bộ dữ liệu
-│   ├── assistant.js            # Trợ lý AI hybrid (tên mặc định "Elon Musk") + Hàng đợi AI_Jobs
+│   ├── assistant.js            # Trợ lý AI Linh Nhi (Gemini Free Tier, lịch sử đa hội thoại, resize)
+│   ├── chatRenderer.js         # Render Markdown giàu định dạng, biểu đồ SVG, sơ đồ, tải file/PNG
 │   ├── voice.js                # Bộ máy nhận diện giọng nói Web Speech API (Wake + Push-to-Talk)
 │   ├── ui.js                   # Badge 2D bám 3D, Drawer chi tiết, Modals, Alerts, Matrix, Toasts
 │   └── app.js                  # Bộ điều phối trạng thái và vòng đời ứng dụng
@@ -115,10 +116,10 @@ Lưu các mã chỉ số của `cskh_chatbot` (`totalInquiries`, `botResolvedRat
 | G | Tạo lúc | ISO timestamp |
 | H | Cập nhật lúc | ISO timestamp |
 
-> **Trợ lý AI & Giọng nói:** Mặc định tên trợ lý là **`Elon Musk`**, có thể đổi tên ngay trên thanh tiêu đề modal trợ lý, trong **Cài đặt → Trợ lý AI & Giọng nói**, hoặc bằng câu lệnh/giọng nói (`"đổi tên trợ lý thành <Tên mới>"`). Hỗ trợ cả nút **Micro** (push-to-talk) trên điện thoại/máy tính và chế độ **Wake Voice** rảnh tay.
+> **Trợ lý AI Linh Nhi & Giọng nói:** Trợ lý mặc định và duy nhất của hệ thống là **`Linh Nhi`**, xưng "em" — gọi "anh", ưu tiên giải đáp dữ liệu 6 cụm vận hành (`Sản phẩm`, `Media Hub`, `Bán Hàng`, `Bản Quyền`, `CSKH & Bot`, `Tài Chính`) trước rồi mới suy luận tổng quát. Hỗ trợ cửa sổ chat kéo giãn tự do, thanh lịch sử đa hội thoại (tạo mới, đổi tên, xóa, kéo giãn độ rộng), đính kèm file/ảnh, vẽ biểu đồ, sơ đồ SVG, xuất file tài liệu (`.doc`, `.csv`, `.md`, `.html`, `.pdf`), và giọng nói Push-to-Talk / Wake Voice.
 
-> **Kích hoạt Gemini 2.5 Flash thật cho Trợ lý `Elon Musk`:**
-> 1. Lấy API key miễn phí/trả phí tại Google AI Studio (`aistudio.google.com/apikey`).
+> **Kích hoạt Gemini Free Tier cho Trợ lý `Linh Nhi`:**
+> 1. Lấy API key miễn phí tại Google AI Studio (`aistudio.google.com/apikey`).
 > 2. Trong Apps Script Editor của file Google Sheets, chạy 1 lần:
 >    ```js
 >    function tempSetGemini() {
@@ -126,9 +127,9 @@ Lưu các mã chỉ số của `cskh_chatbot` (`totalInquiries`, `botResolvedRat
 >    }
 >    ```
 >    *(Sau khi chạy xong, xóa key khỏi trình soạn thảo để bảo mật.)*
-> 3. Chạy menu **`VIFUSOFT Hub → Kiểm tra kết nối Gemini AI`** để xác nhận `THÀNH CÔNG (gemini-2.5-flash)`.
-> 4. Triển khai lại Web App (`/exec`) và đăng nhập Live trên Hub — nhãn trên modal trợ lý sẽ tự chuyển sang **`Gemini 2.5 Flash`**, đọc đầy đủ số liệu 6 Sheet, nhớ ngữ cảnh hội thoại và tự đề xuất thao tác / đẩy `AI_Jobs` qua thẻ xác nhận an toàn.
-> 5. *(Tùy chọn khi dùng Demo cục bộ)*: có thể dán key vào **Cài đặt → Gemini 2.5 Flash API Key (Tùy chọn cho Demo)** — key chỉ lưu `localStorage` trên trình duyệt của bạn, không bao giờ ghi vào repo.
+> 3. Chạy menu **`VIFUSOFT Hub → Kiểm tra kết nối Gemini AI`** để xác nhận `THÀNH CÔNG`.
+> 4. Triển khai lại Web App (`/exec`) và đăng nhập Live trên Hub — có thể nhấn nút **`Kiểm tra model`** ngay trên thanh chọn model để hệ thống tự lọc các model Free Tier hoạt động tốt nhất (`gemini-3.8-flash`, `gemini-4-hydrogen`, `gemini-3.6-flash`, `gemini-3.5-flash-lite`, `gemini-2.5-flash-lite`).
+> 5. *(Tùy chọn khi dùng Demo cục bộ)*: dán key vào **Cài đặt → Gemini API Key (Free Tier — Tùy chọn cho Demo)** — key chỉ lưu `localStorage` trên trình duyệt của bạn, không bao giờ ghi vào repo.
 
 > **Báo cáo đầu ngày & Local Worker:**
 > - Chạy `setupGeminiApiKey('YOUR_KEY')` để bật tầng Gemini Flash Live.

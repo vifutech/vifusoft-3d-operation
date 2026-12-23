@@ -2,7 +2,7 @@
  * VIFUSOFT 3D Operational Hub — Main Application Controller
  */
 
-import { PILLARS, DEFAULT_SETTINGS, STORAGE_KEYS } from './config.js';
+import { ASSISTANT_NAME, PILLARS, DEFAULT_SETTINGS, STORAGE_KEYS } from './config.js';
 import { HubApi } from './api.js';
 import { OperationalHubScene } from './scene3d.js';
 import { KanbanView } from './kanban.js';
@@ -22,7 +22,6 @@ import {
 } from './ui.js';
 
 function loadSettings() {
-  const savedName = (localStorage.getItem(STORAGE_KEYS.ASSISTANT_NAME) || '').trim();
   const rawInterval = Number(localStorage.getItem(STORAGE_KEYS.REFRESH_INTERVAL) || DEFAULT_SETTINGS.refreshInterval);
   const clampedInterval = Number.isFinite(rawInterval)
     ? Math.min(1440 * 60000, Math.max(60000, rawInterval))
@@ -33,7 +32,7 @@ function loadSettings() {
     rotateSpeed: Number(localStorage.getItem(STORAGE_KEYS.ROTATE_SPEED) || DEFAULT_SETTINGS.rotateSpeed),
     autoRefresh: localStorage.getItem(STORAGE_KEYS.AUTO_REFRESH) === 'true',
     refreshInterval: clampedInterval,
-    assistantName: savedName || DEFAULT_SETTINGS.assistantName,
+    assistantName: ASSISTANT_NAME,
     voiceWake: localStorage.getItem(STORAGE_KEYS.VOICE_WAKE) === 'true',
     voiceTts: localStorage.getItem(STORAGE_KEYS.VOICE_TTS) === 'true',
     geminiModel: localStorage.getItem(STORAGE_KEYS.GEMINI_MODEL) || DEFAULT_SETTINGS.geminiModel,
@@ -81,6 +80,10 @@ class OperationalHubApp {
     this.matrixOpenBtn = document.getElementById('matrix-open-btn');
     this.assistantDock = document.getElementById('assistant-dock');
     this.assistantFab = document.getElementById('assistant-fab');
+    this.mobileMenuBtn = document.getElementById('mobile-menu-btn');
+    this.mobileMenuDropdown = document.getElementById('mobile-menu-dropdown');
+    this.mobileMenuPillars = document.getElementById('mobile-menu-pillars');
+    this.overviewHudCloseBtn = document.getElementById('overview-hud-close-btn');
 
     // Settings modal DOM
     this.settingsModal = document.getElementById('settings-modal');
@@ -100,8 +103,6 @@ class OperationalHubApp {
     this.settingApiUrlInput = document.getElementById('setting-api-url');
     this.saveApiBtn = document.getElementById('setting-save-api-btn');
     this.settingApiStatus = document.getElementById('setting-api-status');
-    this.assistantNameInput = document.getElementById('setting-assistant-name');
-    this.saveAssistantNameBtn = document.getElementById('setting-save-assistant-name-btn');
     this.voiceWakeCheck = document.getElementById('setting-voice-wake');
     this.voiceWakeDesc = document.getElementById('setting-voice-wake-desc');
     this.voiceTtsCheck = document.getElementById('setting-voice-tts');
@@ -165,20 +166,19 @@ class OperationalHubApp {
       getDashboard: () => this.dashboard,
       getLogs: () => this.getAuditLogs(),
       onOpenPillar: (pillarId) => this.openPillar(pillarId),
-      onOpenBriefing: () => this.assistantModal.open('Báo cáo đầu ngày', 'chat'),
-      onOpenAiJobs: () => this.assistantModal.open('', 'jobs'),
+      onOpenBriefing: () => this.assistantModal.open('Báo cáo đầu ngày'),
     });
 
     this.voiceController = new VoiceController({
-      assistantName: this.settings.assistantName,
+      assistantName: ASSISTANT_NAME,
       wakeEnabled: this.settings.voiceWake,
       ttsEnabled: this.settings.voiceTts,
       onWake: (remainder) => {
         if (!this.dashboard) return;
         if (remainder) {
-          this.assistantModal.open(remainder, 'chat', { fromVoice: true, skipFocus: true });
+          this.assistantModal.open(remainder, { fromVoice: true, skipFocus: true });
         } else {
-          this.assistantModal.open('', 'chat', { skipFocus: true });
+          this.assistantModal.open('', { skipFocus: true });
           this.voiceController.startCommand();
         }
       },
@@ -200,7 +200,6 @@ class OperationalHubApp {
     this.assistantModal = new AssistantModal({
       getDashboard: () => this.dashboard,
       getMode: () => this.api.mode,
-      getAssistantName: () => this.settings.assistantName,
       getGeminiStatus: () => this.getGeminiStatus(),
       getGeminiModel: () => this.settings.geminiModel,
       onSelectGeminiModel: (modelId) => {
@@ -209,16 +208,15 @@ class OperationalHubApp {
         showToast(`Đã chuyển model Gemini → ${modelId}`, 'info');
       },
       onOpenSettings: () => this.openSettings(),
-      onRenameAssistant: (nextName) => this.handleRenameAssistant(nextName),
       onOpenPillar: (pillarId) => this.openPillar(pillarId),
       onSwitchView: (view) => this.switchView(view),
       onToggleTheme: (theme) => this.applyTheme(theme, true),
       onOpenMatrix: () => this.matrixModal.open(),
       onCreateTask: (payload) => this.handleSaveTask(null, payload),
       onUpdateTaskStatus: (taskId, status) => this.handleQuickStatusChange(taskId, status),
-      onCreateAiJob: (jobInput) => this.handleCreateAiJob(jobInput),
-      onUpdateAiJob: (jobId, patch) => this.handleUpdateAiJob(jobId, patch),
       onAskLiveGemini: (msg, ctx) => this.api.askAssistant(msg, ctx),
+      onProbeModels: () => this.api.probeFreeModels(),
+      onConfirmDelete: (opts) => this.confirmModal.open(opts),
       voiceController: this.voiceController,
       onVisibilityChange: () => this.syncSceneModelsVisibility(),
     });
@@ -306,6 +304,53 @@ class OperationalHubApp {
       this.applyTheme(next, true);
     });
     this.matrixOpenBtn?.addEventListener('click', () => this.matrixModal.open());
+
+    // Mobile dropdown menu (keeps mobile 3D viewport clean & unobstructed)
+    if (this.mobileMenuPillars) {
+      this.mobileMenuPillars.innerHTML = PILLARS.map(
+        (p) => `<button type="button" class="mm-item mm-pillar-item" data-mm-pillar="${p.id}">
+          <i data-lucide="${p.icon}"></i>
+          <span>${p.shortName}</span>
+        </button>`
+      ).join('');
+      this.mobileMenuPillars.querySelectorAll('[data-mm-pillar]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          this._closeMobileMenu();
+          this.openPillar(btn.dataset.mmPillar);
+        });
+      });
+    }
+    this.mobileMenuBtn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const willOpen = this.mobileMenuDropdown?.classList.contains('hidden');
+      this.mobileMenuDropdown?.classList.toggle('hidden', !willOpen);
+      this.mobileMenuBtn.setAttribute('aria-expanded', String(Boolean(willOpen)));
+    });
+    this.mobileMenuDropdown?.querySelectorAll('[data-mm-action]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const act = btn.dataset.mmAction;
+        this._closeMobileMenu();
+        if (act === 'view-3d') this.switchView('3d');
+        else if (act === 'view-kanban') this.switchView('kanban');
+        else if (act === 'overview') {
+          if (this.activeView !== '3d') this.switchView('3d');
+          this.overviewHudEl?.classList.add('mobile-open');
+          this.overviewHudEl?.classList.remove('hidden');
+        } else if (act === 'matrix') this.matrixModal.open();
+        else if (act === 'alerts') this.alertsPopover?.toggle();
+        else if (act === 'sync') this.refreshData(true);
+        else if (act === 'theme') this.applyTheme(this.settings.theme === 'dark' ? 'light' : 'dark', true);
+        else if (act === 'settings') this.openSettings();
+      });
+    });
+    this.overviewHudCloseBtn?.addEventListener('click', () => {
+      this.overviewHudEl?.classList.remove('mobile-open');
+    });
+    document.addEventListener('click', (e) => {
+      if (!this.mobileMenuDropdown || this.mobileMenuDropdown.classList.contains('hidden')) return;
+      if (this.mobileMenuDropdown.contains(e.target) || this.mobileMenuBtn?.contains(e.target)) return;
+      this._closeMobileMenu();
+    });
 
     document.getElementById('fallback-kanban-btn')?.addEventListener('click', () => {
       document.getElementById('webgl-fallback').classList.add('hidden');
@@ -401,7 +446,7 @@ class OperationalHubApp {
           this.settingPwStatus.className = 'inline-status ok';
           this.settingPwStatus.textContent = res.message || 'Đã đổi mật khẩu đăng nhập thành công.';
         }
-        this._recordLog('Đã đổi mật khẩu quản trị.');
+        this.logActivity('Đã đổi mật khẩu quản trị.');
         showToast('Đã đổi mật khẩu đăng nhập thành công.', 'success');
       } catch (err) {
         showPwErr(err.message || 'Không thể đổi mật khẩu đăng nhập.');
@@ -410,22 +455,13 @@ class OperationalHubApp {
       }
     });
 
-    this.saveAssistantNameBtn?.addEventListener('click', () => {
-      const next = String(this.assistantNameInput?.value || '').trim();
-      if (!next) {
-        showToast('Vui lòng nhập tên trợ lý AI.', 'error');
-        return;
-      }
-      this.handleRenameAssistant(next);
-    });
-
     this.voiceWakeCheck?.addEventListener('change', () => {
       const ok = this.voiceController.setWakeEnabled(this.voiceWakeCheck.checked);
       this.settings.voiceWake = ok;
       this.voiceWakeCheck.checked = ok;
       localStorage.setItem(STORAGE_KEYS.VOICE_WAKE, String(ok));
       if (ok) {
-        showToast(`Đã bật lắng nghe gọi "${this.settings.assistantName}".`, 'info');
+        showToast(`Đã bật lắng nghe gọi "${ASSISTANT_NAME}".`, 'info');
       }
     });
 
@@ -435,7 +471,7 @@ class OperationalHubApp {
       localStorage.setItem(STORAGE_KEYS.VOICE_TTS, String(this.settings.voiceTts));
     });
 
-    this.saveGeminiKeyBtn?.addEventListener('click', () => {
+    this.saveGeminiKeyBtn?.addEventListener('click', async () => {
       const key = String(this.demoGeminiKeyInput?.value || '').trim();
       if (!key || key.length < 20) {
         if (this.settingGeminiStatus) {
@@ -448,9 +484,28 @@ class OperationalHubApp {
       this.assistantModal?.syncEngineBadge();
       if (this.settingGeminiStatus) {
         this.settingGeminiStatus.className = 'inline-status ok';
-        this.settingGeminiStatus.textContent = `Đã lưu Gemini Key cục bộ. "${this.settings.assistantName}" đã sẵn sàng dùng Gemini 2.5 Flash!`;
+        this.settingGeminiStatus.textContent = `Đã lưu Key cục bộ. Đang kiểm tra các model Free Tier hoạt động cho ${ASSISTANT_NAME}…`;
       }
-      showToast('Đã kích hoạt Gemini 2.5 Flash cho trợ lý AI.', 'success');
+      setButtonLoading(this.saveGeminiKeyBtn, true, 'Đang test…');
+      try {
+        const probe = await this.assistantModal?.runProbeModels({ silent: true });
+        if (probe && probe.ok && probe.available?.length) {
+          const names = probe.available.map((m) => m.shortLabel || m.id).join(', ');
+          const blockedN = (probe.blocked || []).length;
+          if (this.settingGeminiStatus) {
+            this.settingGeminiStatus.className = 'inline-status ok';
+            this.settingGeminiStatus.textContent = `OK! ${probe.available.length} model Free Tier hoạt động: ${names}${blockedN ? ` (đã loại ${blockedN} model bị chặn)` : ''}.`;
+          }
+          showToast(`Kích hoạt ${ASSISTANT_NAME} thành công (${probe.available.length} model Free Tier).`, 'success');
+        } else {
+          if (this.settingGeminiStatus) {
+            this.settingGeminiStatus.className = 'inline-status err';
+            this.settingGeminiStatus.textContent = probe?.message || 'Đã lưu key nhưng chưa tìm thấy model Free Tier phản hồi HTTP 200.';
+          }
+        }
+      } finally {
+        setButtonLoading(this.saveGeminiKeyBtn, false);
+      }
     });
 
     this.clearGeminiKeyBtn?.addEventListener('click', () => {
@@ -611,12 +666,17 @@ class OperationalHubApp {
     }
   }
 
+  _closeMobileMenu() {
+    this.mobileMenuDropdown?.classList.add('hidden');
+    this.mobileMenuBtn?.setAttribute('aria-expanded', 'false');
+  }
+
   getGeminiStatus() {
     if (this.api.mode === 'live' && this.dashboard?.geminiConfigured) {
-      return { active: true, label: 'Gemini 2.5 Flash' };
+      return { active: true, label: 'Gemini Free' };
     }
     if (this.api.getDemoGeminiKey()) {
-      return { active: true, label: 'Gemini 2.5 Flash' };
+      return { active: true, label: 'Gemini Free' };
     }
     return { active: false, label: 'Cục bộ 0đ' };
   }
@@ -711,11 +771,10 @@ class OperationalHubApp {
       this.refreshMinutesInput.value = String(mins);
     }
     this.settingApiUrlInput.value = this.api.getApiUrl();
-    if (this.assistantNameInput) this.assistantNameInput.value = this.settings.assistantName;
     if (this.voiceWakeCheck) this.voiceWakeCheck.checked = this.settings.voiceWake;
     if (this.voiceTtsCheck) this.voiceTtsCheck.checked = this.settings.voiceTts;
     if (this.voiceWakeDesc) {
-      this.voiceWakeDesc.textContent = `Gọi "${this.settings.assistantName}" để mở trợ lý rảnh tay trên điện thoại/máy tính.`;
+      this.voiceWakeDesc.textContent = `Gọi "${ASSISTANT_NAME}" để mở trợ lý rảnh tay trên điện thoại/máy tính.`;
     }
     if (this.demoGeminiKeyInput) {
       this.demoGeminiKeyInput.value = this.api.getDemoGeminiKey();
@@ -762,7 +821,6 @@ class OperationalHubApp {
     this.badgeOverlay.updateStats(this.dashboard.tasks);
     updateOverviewHud(this.dashboard, this.settings.theme, (pillarId) => this.openPillar(pillarId));
     this.alertsPopover?.updateBadge(this.dashboard);
-    this.assistantModal?.renderJobs();
     this.assistantModal?.syncEngineBadge();
     if (this.matrixModal?.isOpen()) {
       this.matrixModal.render();
@@ -836,42 +894,6 @@ class OperationalHubApp {
     }
   }
 
-  handleRenameAssistant(nextName) {
-    const clean = String(nextName || '').trim().slice(0, 40) || DEFAULT_SETTINGS.assistantName;
-    this.settings.assistantName = clean;
-    localStorage.setItem(STORAGE_KEYS.ASSISTANT_NAME, clean);
-    this.assistantModal?.syncAssistantName(clean);
-    this.voiceController?.setAssistantName(clean);
-    if (this.assistantNameInput) this.assistantNameInput.value = clean;
-    if (this.voiceWakeDesc) {
-      this.voiceWakeDesc.textContent = `Gọi "${clean}" để mở trợ lý rảnh tay trên điện thoại/máy tính.`;
-    }
-    this.logActivity(`Đổi tên trợ lý AI → ${clean}`);
-    showToast(`Đã đổi tên trợ lý thành "${clean}".`, 'success');
-  }
-
-  async handleCreateAiJob(jobInput) {
-    const res = await this.api.createAiJob(jobInput);
-    this.dashboard = await this.api.getDashboard();
-    this.renderAll();
-    this.logActivity(`Đẩy job mới vào AI_Jobs: ${jobInput.title}`);
-    showToast(`Đã tạo job ${res.job?.id || ''} trong hàng đợi AI_Jobs.`, 'success');
-  }
-
-  async handleUpdateAiJob(jobId, patch) {
-    try {
-      await this.api.updateAiJob(jobId, patch);
-      this.dashboard = await this.api.getDashboard();
-      this.renderAll();
-      this.logActivity(`Cập nhật AI Job ${jobId} → ${patch.status || 'updated'}`);
-      showToast(`Đã cập nhật trạng thái ${jobId}.`, 'success');
-    } catch (err) {
-      if (err.code !== 'UNAUTHORIZED') {
-        showToast(err.message || 'Không cập nhật được AI Job.', 'error');
-      }
-    }
-  }
-
   async handleToggleProductCheck(code, field, value) {
     try {
       await this.api.toggleProductCheck(code, field, value);
@@ -886,11 +908,7 @@ class OperationalHubApp {
 
   openAssistantForTask(task) {
     if (!task) return;
-    if (task.aiAssignee === 'antigravity') {
-      this.assistantModal.open('', 'jobs');
-    } else {
-      this.assistantModal.open(`Hãy hỗ trợ lập kế hoạch thực hiện công việc: "${task.title}"`, 'chat');
-    }
+    this.assistantModal.open(`Hãy hỗ trợ lập kế hoạch thực hiện công việc: "${task.title}"`);
   }
 
   async handleSaveTask(editId, payload) {
@@ -910,7 +928,7 @@ class OperationalHubApp {
         this.logActivity(`Tự đẩy job sang AI_Jobs (Antigravity): ${payload.title}`);
         showToast('Đã thêm việc & tự đẩy sang hàng đợi Antigravity (AI_Jobs).', 'success');
       } else if (payload.aiAssignee === 'gemini') {
-        showToast(`Đã thêm việc & gắn ${this.settings.assistantName} (Gemini) hỗ trợ.`, 'success');
+        showToast(`Đã thêm việc & gắn ${ASSISTANT_NAME} (Gemini) hỗ trợ.`, 'success');
       } else {
         showToast('Đã thêm việc mới.', 'success');
       }

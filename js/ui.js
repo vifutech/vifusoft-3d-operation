@@ -1065,12 +1065,11 @@ export class TaskModal {
  * Notification / Action Center Popover (Priority Alerts + Persistent Audit Log)
  */
 export class AlertsPopover {
-  constructor({ getDashboard, getLogs, onOpenPillar, onOpenBriefing, onOpenAiJobs }) {
+  constructor({ getDashboard, getLogs, onOpenPillar, onOpenBriefing }) {
     this.getDashboard = getDashboard;
     this.getLogs = getLogs;
     this.onOpenPillar = onOpenPillar;
     this.onOpenBriefing = onOpenBriefing;
-    this.onOpenAiJobs = onOpenAiJobs || (() => {});
 
     this.triggerBtn = document.getElementById('alerts-open-btn');
     this.badgeCountEl = document.getElementById('alerts-badge-count');
@@ -1193,25 +1192,6 @@ export class AlertsPopover {
       });
     }
 
-    (dashboard?.aiJobs || []).forEach((job) => {
-      if (job.status === 'done') {
-        alerts.push({
-          level: 'info',
-          icon: 'check-circle-2',
-          title: `AI Worker hoàn tất: ${job.title}`,
-          meta: `AI_Jobs • ${job.id}`,
-          action: 'ai_jobs',
-        });
-      } else if (job.status === 'failed') {
-        alerts.push({
-          level: 'danger',
-          icon: 'alert-octagon',
-          title: `AI Worker lỗi: ${job.title}`,
-          meta: `AI_Jobs • ${job.id}`,
-          action: 'ai_jobs',
-        });
-      }
-    });
     return alerts;
   }
 
@@ -1253,9 +1233,7 @@ export class AlertsPopover {
       this.listEl.querySelectorAll('.alert-row').forEach((btn) => {
         btn.addEventListener('click', () => {
           this.close();
-          if (btn.dataset.alertAction === 'ai_jobs') {
-            this.onOpenAiJobs();
-          } else if (btn.dataset.alertPillar) {
+          if (btn.dataset.alertPillar) {
             this.onOpenPillar(btn.dataset.alertPillar);
           }
         });

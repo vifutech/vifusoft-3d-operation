@@ -27,7 +27,7 @@
     }
   </script>
 
-  <link rel="stylesheet" href="./css/styles.css" />
+  <link rel="stylesheet" href="./css/styles.css?v=14" />
 </head>
 <body>
   <!-- Fullscreen WebGL 3D Canvas Container -->
@@ -52,8 +52,13 @@
   <!-- Left Floating Summary Panel (Donut Chart Overview) -->
   <aside id="overview-hud" class="overview-hud jade-panel hidden" aria-label="Tổng quan vận hành">
     <div class="hud-head">
-      <i data-lucide="compass"></i>
-      <span>TỔNG QUAN VẬN HÀNH</span>
+      <span class="hud-head-left">
+        <i data-lucide="compass"></i>
+        <span>TỔNG QUAN VẬN HÀNH</span>
+      </span>
+      <button id="overview-hud-close-btn" type="button" class="icon-btn glass-btn mobile-only-btn hud-close-btn" aria-label="Đóng tổng quan">
+        <i data-lucide="x"></i>
+      </button>
     </div>
     <div id="hud-donut-wrap" class="hud-donut-wrap"></div>
     <div class="hud-focus-block">
@@ -182,6 +187,56 @@
         <i data-lucide="settings"></i>
       </button>
     </div>
+
+    <!-- Mobile-only Compact Menu Dropdown (keeps 3D scene unobstructed) -->
+    <div class="mobile-header-actions">
+      <button
+        id="mobile-menu-btn"
+        type="button"
+        class="icon-btn glass-btn mobile-menu-btn"
+        title="Mở menu điều hành"
+        aria-label="Mở menu điều hành"
+        aria-expanded="false"
+        aria-controls="mobile-menu-dropdown"
+      >
+        <i data-lucide="menu"></i>
+      </button>
+    </div>
+
+    <nav id="mobile-menu-dropdown" class="mobile-menu-dropdown jade-panel hidden" aria-label="Menu tác vụ trên điện thoại">
+      <div class="mm-section-label">Góc nhìn &amp; Tổng quan</div>
+      <div class="mm-grid-2">
+        <button type="button" class="mm-item" data-mm-action="view-3d">
+          <i data-lucide="orbit"></i><span>Không Gian 3D</span>
+        </button>
+        <button type="button" class="mm-item" data-mm-action="view-kanban">
+          <i data-lucide="kanban"></i><span>Bảng Kanban</span>
+        </button>
+      </div>
+      <button type="button" class="mm-item" data-mm-action="overview">
+        <i data-lucide="compass"></i><span>Tổng quan vận hành</span>
+      </button>
+      <div class="mm-section-label">6 Cụm Vận Hành</div>
+      <div class="mm-pillars-list" id="mobile-menu-pillars"></div>
+      <div class="mm-section-label">Tác vụ hệ thống</div>
+      <div class="mm-grid-2">
+        <button type="button" class="mm-item" data-mm-action="matrix">
+          <i data-lucide="grid-2x2"></i><span>Ma trận SP</span>
+        </button>
+        <button type="button" class="mm-item" data-mm-action="alerts">
+          <i data-lucide="bell"></i><span>Cảnh báo</span>
+        </button>
+        <button type="button" class="mm-item" data-mm-action="sync">
+          <i data-lucide="refresh-cw"></i><span>Đồng bộ</span>
+        </button>
+        <button type="button" class="mm-item" data-mm-action="theme">
+          <i data-lucide="sun-moon"></i><span>Sáng / Tối</span>
+        </button>
+      </div>
+      <button type="button" class="mm-item is-accent" data-mm-action="settings">
+        <i data-lucide="settings"></i><span>Cài đặt hệ thống</span>
+      </button>
+    </nav>
   </header>
 
   <!-- ==================== 2D KANBAN VIEW ==================== -->
@@ -594,28 +649,14 @@
           </div>
         </div>
 
-        <!-- AI Assistant & Voice -->
+        <!-- AI Assistant & Voice (Fixed: Linh Nhi) -->
         <div class="setting-block">
           <div class="setting-meta">
             <div class="setting-label">
               <i data-lucide="mic"></i>
-              <span>Trợ lý AI &amp; Giọng nói</span>
+              <span>Trợ lý AI Linh Nhi &amp; Giọng nói</span>
             </div>
-            <p class="setting-desc">Đặt tên trợ lý AI (mặc định: Elon Musk) và tùy chỉnh gọi bằng giọng nói trên điện thoại/máy tính.</p>
-          </div>
-          <div class="api-url-row">
-            <input
-              type="text"
-              id="setting-assistant-name"
-              class="glass-input"
-              placeholder="Elon Musk"
-              maxlength="40"
-              autocomplete="off"
-            />
-            <button type="button" id="setting-save-assistant-name-btn" class="btn btn-primary">
-              <i data-lucide="check"></i>
-              <span>Lưu tên</span>
-            </button>
+            <p class="setting-desc">Trợ lý mặc định duy nhất của hệ thống là <strong>Linh Nhi</strong> — hỗ trợ gọi rảnh tay trên điện thoại/máy tính.</p>
           </div>
           <div class="setting-row-between" style="margin-top:10px">
             <div class="setting-meta">
@@ -623,7 +664,7 @@
                 <i data-lucide="audio-waveform"></i>
                 <span>Lắng nghe lệnh gọi bằng giọng nói</span>
               </div>
-              <p class="setting-desc" id="setting-voice-wake-desc">Gọi "Elon Musk" để mở trợ lý rảnh tay trên điện thoại/máy tính.</p>
+              <p class="setting-desc" id="setting-voice-wake-desc">Gọi "Linh Nhi" để mở trợ lý rảnh tay trên điện thoại/máy tính.</p>
             </div>
             <label class="switch" aria-label="Bật hoặc tắt lắng nghe lệnh gọi bằng giọng nói">
               <input type="checkbox" id="setting-voice-wake" />
@@ -636,7 +677,7 @@
                 <i data-lucide="volume-2"></i>
                 <span>Đọc phản hồi bằng giọng nói</span>
               </div>
-              <p class="setting-desc">Tự đọc ngắn gọn câu trả lời khi bạn hỏi bằng Micro.</p>
+              <p class="setting-desc">Tự đọc ngắn gọn câu trả lời khi anh hỏi bằng Micro.</p>
             </div>
             <label class="switch" aria-label="Bật hoặc tắt đọc phản hồi bằng giọng nói">
               <input type="checkbox" id="setting-voice-tts" />
@@ -647,9 +688,9 @@
             <div class="setting-meta">
               <div class="setting-label">
                 <i data-lucide="sparkles"></i>
-                <span>Gemini 2.5 Flash API Key (Tùy chọn cho Demo)</span>
+                <span>Gemini API Key (Free Tier — Tùy chọn cho Demo)</span>
               </div>
-              <p class="setting-desc">Chỉ lưu <code>localStorage</code> trên trình duyệt của bạn. Khi đăng nhập Live Apps Script, hệ thống tự dùng <code>GEMINI_API_KEY</code> bảo mật trong Script Properties.</p>
+              <p class="setting-desc">Chỉ lưu <code>localStorage</code> trên trình duyệt của anh. Khi lưu Key, hệ thống tự động kiểm tra các model Free Tier hoạt động tốt nhất. Khi đăng nhập Live Apps Script, hệ thống ưu tiên dùng <code>GEMINI_API_KEY</code> trong Script Properties.</p>
             </div>
             <div class="api-url-row">
               <input
@@ -662,7 +703,7 @@
               />
               <button type="button" id="setting-save-gemini-key-btn" class="btn btn-primary">
                 <i data-lucide="check"></i>
-                <span>Lưu Key</span>
+                <span>Lưu &amp; Test Key</span>
               </button>
               <button type="button" id="setting-clear-gemini-key-btn" class="btn btn-glass">
                 <span>Xóa</span>
@@ -870,7 +911,7 @@
             <select id="task-form-ai-assignee">
               <option value="none">Không gắn AI (Tự làm)</option>
               <option value="antigravity">Antigravity (Tự đẩy vào hàng đợi AI_Jobs)</option>
-              <option value="gemini">Gemini (Elon Musk — hỗ trợ lập kế hoạch)</option>
+              <option value="gemini">Gemini (Linh Nhi — hỗ trợ lập kế hoạch)</option>
             </select>
             <i data-lucide="chevron-down" class="select-caret"></i>
           </div>
@@ -987,109 +1028,128 @@
     </div>
   </div>
 
-  <!-- ==================== CIRCULAR NEON AI ASSISTANT ORB & MODAL ==================== -->
+  <!-- ==================== CIRCULAR NEON AI ASSISTANT ORB (LINH NHI 2X) & CHAT STUDIO ==================== -->
   <div id="assistant-dock" class="assistant-dock hidden">
-    <button id="assistant-voice-fab" type="button" class="assistant-voice-fab" title="Gọi Elon Musk bằng giọng nói" aria-label="Gọi trợ lý bằng giọng nói">
+    <button id="assistant-voice-fab" type="button" class="assistant-voice-fab" title="Gọi Linh Nhi bằng giọng nói" aria-label="Gọi Linh Nhi bằng giọng nói">
       <i data-lucide="mic"></i>
     </button>
-    <button id="assistant-fab" type="button" class="assistant-orb-btn" title="Mở trợ lý Elon Musk (Ctrl+K)" aria-label="Mở Trợ lý AI">
+    <button id="assistant-fab" type="button" class="assistant-orb-btn" title="Mở trợ lý Linh Nhi (Ctrl+K)" aria-label="Mở trợ lý Linh Nhi">
       <img
         id="assistant-avatar-img"
-        src="./assets/elon-musk-avatar.png"
-        alt="Elon Musk"
+        src="./assets/linh-nhi-avatar.png"
+        alt="Linh Nhi"
         class="assistant-orb-img"
         onerror="this.classList.add('hidden');this.nextElementSibling.classList.remove('hidden');"
       />
       <span class="assistant-orb-fallback hidden" aria-hidden="true">
         <i data-lucide="headphones"></i>
-        <span class="orb-monogram">EM</span>
+        <span class="orb-monogram">LN</span>
       </span>
-      <span id="assistant-fab-label" class="sr-only">Elon Musk</span>
-      <span id="assistant-fab-jobs-dot" class="assistant-fab-jobs-dot orb-dot hidden tabular">0</span>
+      <span id="assistant-fab-label" class="sr-only">Linh Nhi</span>
     </button>
   </div>
 
-  <div id="assistant-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="assistant-modal-name">
-    <div class="modal-card glass-panel modal-md assistant-modal-card">
-      <div class="modal-header assistant-modal-header">
-        <div class="assistant-header-left">
-          <h2 class="modal-title">
-            <img src="./assets/elon-musk-avatar.png" alt="Elon Musk" class="assistant-header-avatar" />
-            <span id="assistant-modal-name">Elon Musk</span>
-          </h2>
-          <button id="assistant-rename-btn" type="button" class="icon-btn glass-btn assistant-rename-trigger" title="Đổi tên trợ lý" aria-label="Đổi tên trợ lý">
-            <i data-lucide="pencil"></i>
-          </button>
-          <span id="assistant-engine-pill" class="assistant-engine-pill">Cục bộ 0đ</span>
-          <span id="assistant-wake-pill" class="assistant-wake-pill hidden"></span>
+  <div id="assistant-modal" class="modal-overlay assistant-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="assistant-modal-name">
+    <div id="assistant-studio-card" class="modal-card glass-panel assistant-studio-card">
+      <!-- Desktop Resize Handles (all 4 edges + 4 corners) -->
+      <div class="chat-resize-handle is-n" data-resize="n" aria-hidden="true"></div>
+      <div class="chat-resize-handle is-s" data-resize="s" aria-hidden="true"></div>
+      <div class="chat-resize-handle is-e" data-resize="e" aria-hidden="true"></div>
+      <div class="chat-resize-handle is-w" data-resize="w" aria-hidden="true"></div>
+      <div class="chat-resize-handle is-ne" data-resize="ne" aria-hidden="true"></div>
+      <div class="chat-resize-handle is-nw" data-resize="nw" aria-hidden="true"></div>
+      <div class="chat-resize-handle is-se" data-resize="se" aria-hidden="true"></div>
+      <div class="chat-resize-handle is-sw" data-resize="sw" aria-hidden="true"></div>
+
+      <div class="assistant-studio-body">
+        <!-- Mobile backdrop when conversation sidebar slides over -->
+        <div id="chat-sidebar-backdrop" class="chat-sidebar-backdrop hidden" aria-hidden="true"></div>
+
+        <!-- Multi-Conversation History Sidebar -->
+        <aside id="chat-sidebar" class="chat-sidebar" aria-label="Lịch sử hội thoại với Linh Nhi">
+          <div class="chat-sidebar-head">
+            <button id="chat-new-conv-btn" type="button" class="btn btn-primary btn-sm chat-new-conv-btn">
+              <i data-lucide="message-square-plus"></i>
+              <span>Hội thoại mới</span>
+            </button>
+            <button id="chat-sidebar-close-mobile" type="button" class="icon-btn glass-btn mobile-only-btn" aria-label="Đóng danh sách hội thoại">
+              <i data-lucide="x"></i>
+            </button>
+          </div>
+          <div id="chat-conv-list" class="chat-conv-list"></div>
+        </aside>
+
+        <!-- Vertical Splitter to Resize Sidebar Width -->
+        <div id="chat-sidebar-resizer" class="chat-sidebar-resizer" role="separator" aria-orientation="vertical" title="Kéo để thay đổi độ rộng thanh lịch sử"></div>
+
+        <!-- Right Main Chat Pane -->
+        <div class="assistant-main-pane">
+          <div class="modal-header assistant-modal-header">
+            <div class="assistant-header-left">
+              <button id="chat-sidebar-toggle-btn" type="button" class="icon-btn glass-btn assistant-tool-btn" title="Ẩn / Hiện lịch sử hội thoại" aria-label="Lịch sử hội thoại">
+                <i data-lucide="panel-left"></i>
+              </button>
+              <h2 class="modal-title assistant-title-wrap">
+                <img src="./assets/linh-nhi-avatar.png" alt="Linh Nhi" class="assistant-header-avatar" />
+                <span id="assistant-modal-name">Linh Nhi</span>
+              </h2>
+              <span id="assistant-engine-pill" class="assistant-engine-pill">Cục bộ 0đ</span>
+              <span id="assistant-wake-pill" class="assistant-wake-pill hidden"></span>
+            </div>
+            <div class="assistant-header-actions">
+              <button id="assistant-maximize-btn" type="button" class="icon-btn glass-btn assistant-tool-btn desktop-only-btn" title="Phóng to / Thu nhỏ cửa sổ" aria-label="Phóng to hoặc thu nhỏ">
+                <i data-lucide="maximize-2"></i>
+              </button>
+              <button id="assistant-close-btn" type="button" class="icon-btn glass-btn assistant-close-btn" title="Đóng cửa sổ chat" aria-label="Đóng trợ lý Linh Nhi">
+                <i data-lucide="x"></i>
+              </button>
+            </div>
+          </div>
+
+          <div class="assistant-model-bar">
+            <span class="assistant-model-label"><i data-lucide="sparkles"></i><span>Model Free Tier</span></span>
+            <select id="assistant-model-select" class="assistant-model-select" aria-label="Chọn model Gemini Free Tier"></select>
+            <button id="assistant-probe-models-btn" type="button" class="btn btn-glass btn-sm assistant-probe-btn" title="Kiểm tra các model Gemini Free Tier hoạt động thực tế">
+              <i data-lucide="shield-check"></i>
+              <span>Kiểm tra model</span>
+            </button>
+          </div>
+
+          <div id="assistant-voice-banner" class="assistant-voice-banner hidden" aria-live="polite">
+            <span class="voice-pulse-dot"></span>
+            <span id="assistant-voice-banner-text">Đang lắng nghe…</span>
+          </div>
+
+          <div id="assistant-messages" class="assistant-messages" aria-live="polite"></div>
+
+          <div id="assistant-attachments-bar" class="chat-attachments-bar hidden" aria-label="Tệp đính kèm"></div>
+
+          <form id="assistant-form" class="assistant-form chat-composer" autocomplete="off">
+            <input
+              id="assistant-file-input"
+              type="file"
+              class="sr-only"
+              multiple
+              accept="image/*,application/pdf,.txt,.md,.csv,.json,.js,.mjs,.ts,.css,.html,.xml,.gs,.sql,.py"
+            />
+            <button id="assistant-attach-btn" type="button" class="icon-btn glass-btn assistant-attach-btn" title="Đính kèm ảnh, PDF hoặc tệp văn bản" aria-label="Đính kèm tệp">
+              <i data-lucide="paperclip"></i>
+            </button>
+            <textarea
+              id="assistant-input"
+              class="glass-input chat-textarea"
+              rows="1"
+              placeholder="Nhắn tin cho Linh Nhi…"
+            ></textarea>
+            <button id="assistant-mic-btn" type="button" class="icon-btn glass-btn assistant-mic-btn" title="Nói lệnh bằng Micro" aria-label="Nói lệnh bằng Micro">
+              <i data-lucide="mic"></i>
+            </button>
+            <button id="assistant-send-btn" type="submit" class="btn btn-primary assistant-send-btn" aria-label="Gửi tin nhắn">
+              <i data-lucide="send"></i>
+              <span class="send-btn-text">Gửi</span>
+            </button>
+          </form>
         </div>
-        <div class="assistant-header-actions">
-          <button id="assistant-clear-btn" type="button" class="icon-btn glass-btn assistant-rename-trigger" title="Làm mới hội thoại" aria-label="Làm mới hội thoại">
-            <i data-lucide="rotate-ccw"></i>
-          </button>
-          <button id="assistant-close-btn" type="button" class="icon-btn glass-btn" aria-label="Đóng trợ lý">
-            <i data-lucide="x"></i>
-          </button>
-        </div>
-      </div>
-
-      <div id="assistant-rename-row" class="assistant-rename-row hidden">
-        <input id="assistant-rename-input" type="text" class="glass-input" maxlength="40" placeholder="Nhập tên mới cho trợ lý…" />
-        <button id="assistant-rename-save-btn" type="button" class="btn btn-primary btn-sm">
-          <i data-lucide="check"></i><span>Lưu</span>
-        </button>
-        <button id="assistant-rename-cancel-btn" type="button" class="btn btn-glass btn-sm">
-          <span>Hủy</span>
-        </button>
-      </div>
-
-      <div class="assistant-tabs" role="tablist" aria-label="Chế độ trợ lý AI">
-        <button id="assistant-tab-chat" type="button" class="assistant-tab active" role="tab" aria-selected="true">
-          <i data-lucide="message-square"></i>
-          <span>Trò chuyện</span>
-        </button>
-        <button id="assistant-tab-jobs" type="button" class="assistant-tab" role="tab" aria-selected="false">
-          <i data-lucide="cpu"></i>
-          <span>Hàng đợi AI Jobs</span>
-          <span id="assistant-jobs-count" class="assistant-jobs-count hidden tabular">0</span>
-        </button>
-      </div>
-
-      <div id="assistant-panel-chat" class="modal-body assistant-body">
-        <div class="assistant-model-bar">
-          <span class="assistant-model-label"><i data-lucide="sparkles"></i><span>Model Gemini</span></span>
-          <select id="assistant-model-select" class="assistant-model-select" aria-label="Chọn model Gemini"></select>
-        </div>
-
-        <div id="assistant-voice-banner" class="assistant-voice-banner hidden" aria-live="polite">
-          <span class="voice-pulse-dot"></span>
-          <span id="assistant-voice-banner-text">Đang lắng nghe…</span>
-        </div>
-
-        <div id="assistant-messages" class="assistant-messages" aria-live="polite"></div>
-
-        <form id="assistant-form" class="assistant-form" autocomplete="off">
-          <input
-            id="assistant-input"
-            type="text"
-            class="glass-input"
-            placeholder="Hỏi Elon Musk, gõ lệnh, hoặc nhấn Micro…"
-          />
-          <button id="assistant-mic-btn" type="button" class="icon-btn glass-btn assistant-mic-btn" title="Nói lệnh bằng Micro" aria-label="Nói lệnh bằng Micro">
-            <i data-lucide="mic"></i>
-          </button>
-          <button id="assistant-send-btn" type="submit" class="btn btn-primary">
-            <i data-lucide="send"></i>
-            <span>Gửi</span>
-          </button>
-        </form>
-      </div>
-
-      <div id="assistant-panel-jobs" class="modal-body assistant-body hidden">
-        <p class="setting-desc" style="margin:0">
-          Tác vụ nặng (dựng video hướng dẫn, chụp ảnh <code>@2x</code>, xuất PDF, cập nhật KB) được xếp hàng tại sheet <strong>AI_Jobs</strong> để Antigravity / Local Worker xử lý độc lập, giúp Hub luôn nhẹ và mượt.
-        </p>
-        <div id="assistant-jobs-list" class="assistant-jobs-list"></div>
       </div>
     </div>
   </div>
