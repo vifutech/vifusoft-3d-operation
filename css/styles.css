@@ -1329,8 +1329,8 @@ svg.lucide {
 }
 
 .task-card.is-done .task-title {
-  text-decoration: line-through;
-  opacity: 0.68;
+  text-decoration: none;
+  opacity: 1;
 }
 
 .task-top {
@@ -1888,8 +1888,8 @@ svg.lucide {
 }
 
 .trello-card.status-done .trello-card-title {
-  text-decoration: line-through;
-  opacity: 0.72;
+  text-decoration: none;
+  opacity: 1;
 }
 
 .trello-card-meta {
@@ -5563,20 +5563,160 @@ svg.lucide {
   height: 18px;
 }
 
+/* ==========================================================================
+   V16 QA & POLISH:
+   - Global high-contrast <select> / <option> & Gemini model dropdown
+   - Compact 3-tab Settings Modal
+   - GPU-friendly subtle transitions
+   ========================================================================== */
+
+select option {
+  background-color: #ffffff;
+  color: #081c38;
+}
+
+:root[data-theme="dark"] select option {
+  background-color: #0b1c38;
+  color: #f0f9ff;
+}
+
 .compact-model-select {
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  -moz-appearance: none !important;
   height: 30px;
-  max-width: 175px;
-  padding: 0 24px 0 10px;
-  font-size: 11.5px;
+  max-width: 192px;
+  padding: 0 28px 0 12px;
+  font-size: 12px;
   font-weight: 600;
   border-radius: 999px;
-  border: 1px solid var(--divider-color);
-  background: var(--seg-bg);
-  color: var(--text-primary);
+  border: 1.5px solid rgba(2, 132, 199, 0.55);
+  background-color: rgba(255, 255, 255, 0.96);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%230284c7' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 9px center;
+  background-size: 12px;
+  color: #081c38;
+  box-shadow: 0 2px 8px rgba(2, 132, 199, 0.14);
   cursor: pointer;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.compact-model-select::-ms-expand {
+  display: none;
+}
+
+.compact-model-select::picker-icon {
+  display: none;
+}
+
+.compact-model-select:hover,
+.compact-model-select:focus-visible {
+  border-color: #0284c7;
+  box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.2);
+}
+
+:root[data-theme="dark"] .compact-model-select {
+  background-color: #102545;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%237dd3fc' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  color: #e0f7ff;
+  border-color: rgba(56, 189, 248, 0.65);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+}
+
+/* Compact 3-Tab Settings Modal */
+.settings-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  padding: 10px 18px 0;
+}
+
+.settings-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1px solid var(--divider-color);
+  background: var(--glass-bg-subtle);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 80ms ease, color 80ms ease, border-color 80ms ease;
+}
+
+.settings-tab-btn i,
+.settings-tab-btn svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+.settings-tab-btn:hover {
+  color: var(--text-primary);
+  border-color: rgba(2, 132, 199, 0.4);
+}
+
+.settings-tab-btn.active {
+  background: linear-gradient(135deg, #1d4ed8, #0284c7, #0d9488);
+  color: #ffffff;
+  border-color: transparent;
+  box-shadow: 0 4px 12px rgba(2, 132, 199, 0.25);
+}
+
+.settings-tab-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.setting-block.compact {
+  padding: 12px 14px;
+}
+
+.setting-block.compact .setting-desc {
+  font-size: 11.5px;
+  margin-top: 2px;
+}
+
+.compact-seg {
+  width: auto !important;
+  flex-shrink: 0;
+}
+
+.compact-seg .seg-btn {
+  padding: 0 12px;
+  height: 30px;
+  font-size: 12px;
+}
+
+.compact-sub {
+  margin-top: 10px;
+  padding-top: 8px;
+}
+
+@media (max-width: 560px) {
+  .settings-tabs {
+    padding: 8px 12px 0;
+    gap: 4px;
+  }
+  .settings-tab-btn {
+    font-size: 11px;
+    padding: 0 6px;
+    gap: 4px;
+  }
+  .settings-tab-btn i,
+  .settings-tab-btn svg {
+    display: none;
+  }
 }
 
 @media (max-width: 768px) {

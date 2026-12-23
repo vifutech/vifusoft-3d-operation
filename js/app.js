@@ -2,12 +2,12 @@
  * VIFUSOFT 3D Operational Hub — Main Application Controller
  */
 
-import { ASSISTANT_NAME, PILLARS, DEFAULT_SETTINGS, STORAGE_KEYS } from './config.js';
-import { HubApi } from './api.js';
-import { OperationalHubScene } from './scene3d.js';
-import { KanbanView } from './kanban.js';
-import { AssistantModal } from './assistant.js';
-import { VoiceController } from './voice.js';
+import { ASSISTANT_NAME, PILLARS, DEFAULT_SETTINGS, STORAGE_KEYS } from './config.js?v=16';
+import { HubApi } from './api.js?v=16';
+import { OperationalHubScene } from './scene3d.js?v=16';
+import { KanbanView } from './kanban.js?v=16';
+import { AssistantModal } from './assistant.js?v=16';
+import { VoiceController } from './voice.js?v=16';
 import {
   AlertsPopover,
   BadgeOverlay,
@@ -19,7 +19,7 @@ import {
   setButtonLoading,
   showToast,
   updateOverviewHud,
-} from './ui.js';
+} from './ui.js?v=16';
 
 function loadSettings() {
   const rawInterval = Number(localStorage.getItem(STORAGE_KEYS.REFRESH_INTERVAL) || DEFAULT_SETTINGS.refreshInterval);
@@ -362,6 +362,22 @@ class OperationalHubApp {
     document.getElementById('settings-close-btn').addEventListener('click', () => this.closeSettings());
     this.settingsModal.addEventListener('click', (e) => {
       if (e.target === this.settingsModal) this.closeSettings();
+    });
+
+    // Settings 3-tab switcher
+    this.settingsModal.querySelectorAll('[data-settings-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const target = btn.dataset.settingsTab || 'display';
+        this.settingsModal.querySelectorAll('[data-settings-tab]').forEach((b) => {
+          const active = b.dataset.settingsTab === target;
+          b.classList.toggle('active', active);
+          b.setAttribute('aria-selected', String(active));
+        });
+        this.settingsModal.querySelectorAll('[data-settings-panel]').forEach((panel) => {
+          panel.classList.toggle('hidden', panel.dataset.settingsPanel !== target);
+        });
+        refreshIcons(this.settingsModal);
+      });
     });
 
     this.themeLightBtn.addEventListener('click', () => this.applyTheme('light', true));
@@ -941,13 +957,27 @@ class OperationalHubApp {
   }
 
   async handleQuickStatusChange(taskId, newStatus) {
+    const task = (this.dashboard?.tasks || []).find((t) => t.id === taskId);
+    const prevStatus = task ? task.status : null;
+    // Optimistic instant UI update for zero-latency Kanban drag & drop
+    if (task && prevStatus !== newStatus) {
+      task.status = newStatus;
+      this.renderAll();
+    }
     try {
       await this.api.updateTask(taskId, { status: newStatus });
-      this.dashboard = await this.api.getDashboard();
-      this.renderAll();
+      if (this.api.mode === 'live') {
+        this.dashboard = await this.api.getDashboard();
+        this.renderAll();
+      }
       this.logActivity(`Đổi trạng thái ${taskId} → ${newStatus}`);
-      showToast('Đã cập nhật trạng thái tác vụ.', 'success');
+      showToast('Đã cập nhật trạng thái.', 'success');
     } catch (err) {
+      // Roll back optimistic change if backend write fails
+      if (task && prevStatus !== null) {
+        task.status = prevStatus;
+        this.renderAll();
+      }
       if (err.code !== 'UNAUTHORIZED') {
         showToast(err.message || 'Không cập nhật được trạng thái.', 'error');
       }

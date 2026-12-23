@@ -792,7 +792,7 @@ export class OperationalHubScene {
       alpha: false,
       powerPreference: 'high-performance',
     });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, window.innerWidth <= 768 ? 1.25 : 1.5));
     this.renderer.setSize(
       this.container.clientWidth || window.innerWidth,
       this.container.clientHeight || window.innerHeight
@@ -1649,34 +1649,46 @@ export class OperationalHubScene {
   }
 
   _bindEvents() {
+    const dom = this.renderer.domElement;
+    this._domRect = dom.getBoundingClientRect();
+    this._lastHoverCheck = 0;
+    this._lastBgFrame = 0;
+
     this._onResize = () => {
       if (this.disposed) return;
       const w = this.container.clientWidth || window.innerWidth;
       const h = this.container.clientHeight || window.innerHeight;
       this.camera.aspect = w / h;
       this.camera.updateProjectionMatrix();
+      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, w <= 768 ? 1.25 : 1.5));
       this.renderer.setSize(w, h);
+      this._domRect = dom.getBoundingClientRect();
       if (this.paused || this.backgroundOnly) {
         this.renderer.render(this.scene, this.camera);
       }
     };
     window.addEventListener('resize', this._onResize);
 
-    const dom = this.renderer.domElement;
     this._onPointerDown = (e) => {
       this.pointerDownPos = { x: e.clientX, y: e.clientY };
+      this._domRect = dom.getBoundingClientRect();
     };
     this._onPointerMove = (e) => {
-      const rect = dom.getBoundingClientRect();
+      if (!this.isLoggedIn || this.paused || this.backgroundOnly) return;
+      const now = performance.now();
+      if (now - this._lastHoverCheck < 40) return;
+      this._lastHoverCheck = now;
+      const rect = this._domRect || dom.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
       this.pointerNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       this.pointerNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-      if (!this.isLoggedIn || this.paused) return;
       this._checkHover();
     };
     this._onPointerUp = (e) => {
-      if (!this.isLoggedIn || this.paused) return;
+      if (!this.isLoggedIn || this.paused || this.backgroundOnly) return;
       if (Math.hypot(e.clientX - this.pointerDownPos.x, e.clientY - this.pointerDownPos.y) >= 6) return;
-      const rect = dom.getBoundingClientRect();
+      const rect = this._domRect || dom.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
       this.pointerNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       this.pointerNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
       this.raycaster.setFromCamera(this.pointerNdc, this.camera);
@@ -1801,10 +1813,16 @@ export class OperationalHubScene {
   }
 
   _startLoop() {
-    const animate = () => {
+    const animate = (nowMs) => {
       if (this.disposed) return;
       this.rafId = requestAnimationFrame(animate);
       if (this.paused || document.hidden) return;
+
+      // Throttle background-only views (Login, Kanban, Chat, Settings) to ~20 FPS for silky UI & cool GPU
+      if (this.backgroundOnly) {
+        if (nowMs - (this._lastBgFrame || 0) < 50) return;
+        this._lastBgFrame = nowMs;
+      }
 
       const dt = Math.min(this.clock.getDelta(), 0.05);
       this.elapsed += dt;
@@ -1818,78 +1836,82 @@ export class OperationalHubScene {
         p.mesh.rotation.y += p.speed * dt;
       }
 
-      // Gentle float for central HQ
-      this.hqSprite.position.y = 0.45 + Math.sin(t * 0.85) * 0.18;
-      this.hqHalo.position.y = 4.4 + Math.sin(t * 0.85) * 0.18;
-      this.hqHalo.material.opacity = this.theme === 'light'
-        ? 0.28 + 0.12 * Math.sin(t * 1.4)
-        : 0.68 + 0.24 * Math.sin(t * 1.4);
+      // Skip all hidden island/building animations while background-only mode is active
+      if (!this.backgroundOnly) {
+        // Gentle float for central HQ
+        this.hqSprite.position.y = 0.45 + Math.sin(t * 0.85) * 0.18;
+        this.hqHalo.position.y = 4.4 + Math.sin(t * 0.85) * 0.18;
+        this.hqHalo.material.opacity = this.theme === 'light'
+          ? 0.28 + 0.12 * Math.sin(t * 1.4)
+          : 0.68 + 0.24 * Math.sin(t * 1.4);
 
-      // Slow counter-rotating orbital telemetry rings + Đông Sơn Chim Lạc ring & HQ cylinder
-      this.innerOrbitRing.rotation.z += dt * 0.048;
-      this.outerOrbitRing.rotation.z -= dt * 0.028;
-      if (this.dongSonRing) {
-        this.dongSonRing.rotation.z += dt * 0.026;
-      }
-      if (this.dongSonSheen) {
-        this.dongSonSheen.rotation.z -= dt * 0.12;
-      }
-      if (this.hqCylinder) {
-        this.hqCylinder.rotation.y += dt * 0.14;
-      }
-      for (const sp of this.dongSonSparkles) {
-        sp.userData.a -= sp.userData.speed * dt;
-        sp.position.x = Math.cos(sp.userData.a) * sp.userData.rad;
-        sp.position.z = Math.sin(sp.userData.a) * sp.userData.rad;
-        const pulse = 0.25 + 0.75 * Math.pow(Math.sin(t * 2.4 + sp.userData.phase) * 0.5 + 0.5, 2.0);
-        sp.material.opacity = this.theme === 'light' ? pulse * 0.72 : pulse * 0.95;
+        // Slow counter-rotating orbital telemetry rings + Đông Sơn Chim Lạc ring & HQ cylinder
+        this.innerOrbitRing.rotation.z += dt * 0.048;
+        this.outerOrbitRing.rotation.z -= dt * 0.028;
+        if (this.dongSonRing) {
+          this.dongSonRing.rotation.z += dt * 0.026;
+        }
+        if (this.dongSonSheen) {
+          this.dongSonSheen.rotation.z -= dt * 0.12;
+        }
+        if (this.hqCylinder) {
+          this.hqCylinder.rotation.y += dt * 0.14;
+        }
+        for (const sp of this.dongSonSparkles) {
+          sp.userData.a -= sp.userData.speed * dt;
+          sp.position.x = Math.cos(sp.userData.a) * sp.userData.rad;
+          sp.position.z = Math.sin(sp.userData.a) * sp.userData.rad;
+          const pulse = 0.25 + 0.75 * Math.pow(Math.sin(t * 2.4 + sp.userData.phase) * 0.5 + 0.5, 2.0);
+          sp.material.opacity = this.theme === 'light' ? pulse * 0.72 : pulse * 0.95;
+        }
+
+        // Drifting cyan/emerald nebula wisps
+        for (const c of this.nebulaWisps) {
+          c.userData.angle += c.userData.speed * dt;
+          c.position.x = Math.cos(c.userData.angle) * c.userData.r;
+          c.position.z = Math.sin(c.userData.angle) * c.userData.r;
+          c.position.y = c.userData.baseY + Math.sin(t * 0.4 + c.userData.angle) * 0.18;
+        }
+
+        // Rising cosmic stardust orbs
+        for (const l of this.stardustOrbs) {
+          l.userData.y += l.userData.speed * dt;
+          if (l.userData.y > 9.5) l.userData.y = -3.0;
+          l.position.y = l.userData.y;
+          l.position.x = Math.cos(l.userData.a) * l.userData.r + Math.sin(t * 0.7 + l.userData.phase) * 0.35;
+        }
+
+        // Floating buildings bobbing + hover lift
+        for (const node of this.pillarNodes) {
+          const hot =
+            node.pillar.id === this.hoveredPillarId || node.pillar.id === this.selectedPillarId;
+          node.hoverLift += ((hot ? 0.46 : 0) - node.hoverLift) * Math.min(1, dt * 8);
+          const bob = Math.sin(t * 1.05 + node.angle) * 0.15;
+          node.sprite.position.y = node.baseY + node.hoverLift + bob;
+          node.aura.position.y = -0.1 + node.hoverLift * 0.5 + bob * 0.5;
+          node.sprite.material.color.setScalar(hot ? 1.18 : 1);
+          node.aura.material.opacity = hot ? 0.96 : 0.65;
+        }
+
+        this._updatePathComets(dt);
+
+        if (this.cameraTween) {
+          this.cameraTween.elapsed += dt;
+          const p = Math.min(1, this.cameraTween.elapsed / this.cameraTween.duration);
+          const e = easeOutCubic(p);
+          this.camera.position.lerpVectors(this.cameraTween.startPos, this.cameraTween.endPos, e);
+          this.controls.target.lerpVectors(this.cameraTween.startTarget, this.cameraTween.endTarget, e);
+          if (p >= 1) this.cameraTween = null;
+        }
+
+        this.controls.update();
       }
 
-      // Drifting cyan/emerald nebula wisps
-      for (const c of this.nebulaWisps) {
-        c.userData.angle += c.userData.speed * dt;
-        c.position.x = Math.cos(c.userData.angle) * c.userData.r;
-        c.position.z = Math.sin(c.userData.angle) * c.userData.r;
-        c.position.y = c.userData.baseY + Math.sin(t * 0.4 + c.userData.angle) * 0.18;
-      }
-
-      // Rising cosmic stardust orbs
-      for (const l of this.stardustOrbs) {
-        l.userData.y += l.userData.speed * dt;
-        if (l.userData.y > 9.5) l.userData.y = -3.0;
-        l.position.y = l.userData.y;
-        l.position.x = Math.cos(l.userData.a) * l.userData.r + Math.sin(t * 0.7 + l.userData.phase) * 0.35;
-      }
-
-      // Floating buildings bobbing + hover lift
-      for (const node of this.pillarNodes) {
-        const hot =
-          node.pillar.id === this.hoveredPillarId || node.pillar.id === this.selectedPillarId;
-        node.hoverLift += ((hot ? 0.46 : 0) - node.hoverLift) * Math.min(1, dt * 8);
-        const bob = Math.sin(t * 1.05 + node.angle) * 0.15;
-        node.sprite.position.y = node.baseY + node.hoverLift + bob;
-        node.aura.position.y = -0.1 + node.hoverLift * 0.5 + bob * 0.5;
-        node.sprite.material.color.setScalar(hot ? 1.18 : 1);
-        node.aura.material.opacity = hot ? 0.96 : 0.65;
-      }
-
-      this._updatePathComets(dt);
       this._updateSkyComets(dt);
-
-      if (this.cameraTween) {
-        this.cameraTween.elapsed += dt;
-        const p = Math.min(1, this.cameraTween.elapsed / this.cameraTween.duration);
-        const e = easeOutCubic(p);
-        this.camera.position.lerpVectors(this.cameraTween.startPos, this.cameraTween.endPos, e);
-        this.controls.target.lerpVectors(this.cameraTween.startTarget, this.cameraTween.endTarget, e);
-        if (p >= 1) this.cameraTween = null;
-      }
-
-      this.controls.update();
       this.renderer.render(this.scene, this.camera);
       this._updateBadgeProjections();
     };
-    animate();
+    requestAnimationFrame(animate);
   }
 
   dispose() {

@@ -27,7 +27,7 @@
     }
   </script>
 
-  <link rel="stylesheet" href="./css/styles.css?v=15" />
+  <link rel="stylesheet" href="./css/styles.css?v=16" />
 </head>
 <body>
   <!-- Fullscreen WebGL 3D Canvas Container -->
@@ -548,164 +548,133 @@
         </button>
       </div>
 
+      <div class="settings-tabs" role="tablist" aria-label="Nhóm cài đặt">
+        <button type="button" class="settings-tab-btn active" role="tab" aria-selected="true" data-settings-tab="display">
+          <i data-lucide="sliders-horizontal"></i>
+          <span>Hiển thị &amp; 3D</span>
+        </button>
+        <button type="button" class="settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="assistant">
+          <i data-lucide="sparkles"></i>
+          <span>Linh Nhi AI</span>
+        </button>
+        <button type="button" class="settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="security">
+          <i data-lucide="shield-check"></i>
+          <span>Kết nối &amp; Bảo mật</span>
+        </button>
+      </div>
+
       <div class="modal-body settings-body">
-        <!-- Theme Toggle -->
-        <div class="setting-block">
-          <div class="setting-meta">
-            <div class="setting-label">
-              <i data-lucide="sun-moon"></i>
-              <span>Giao diện Sáng / Tối</span>
-            </div>
-            <p class="setting-desc">Đồng bộ tức thì giữa giao diện kính và không gian ngân hà 3D.</p>
-          </div>
-          <div class="segmented-control theme-segmented" role="group" aria-label="Chọn giao diện">
-            <button type="button" class="seg-btn" id="theme-light-btn" data-theme-choice="light">
-              <i data-lucide="sun"></i>
-              <span>Ngân hà Sáng</span>
-            </button>
-            <button type="button" class="seg-btn" id="theme-dark-btn" data-theme-choice="dark">
-              <i data-lucide="moon"></i>
-              <span>Ngân hà Tối</span>
-            </button>
-          </div>
-        </div>
-
-        <!-- 3D Orbit Controls -->
-        <div class="setting-block">
-          <div class="setting-row-between">
-            <div class="setting-meta">
-              <div class="setting-label">
-                <i data-lucide="rotate-cw"></i>
-                <span>Tự động xoay vòng 3D</span>
+        <!-- TAB 1: Display, 3D & Sync -->
+        <div class="settings-tab-panel" data-settings-panel="display">
+          <div class="setting-block compact">
+            <div class="setting-row-between">
+              <div class="setting-label"><i data-lucide="sun-moon"></i><span>Giao diện</span></div>
+              <div class="segmented-control theme-segmented compact-seg" role="group" aria-label="Chọn giao diện">
+                <button type="button" class="seg-btn" id="theme-light-btn" data-theme-choice="light">
+                  <i data-lucide="sun"></i><span>Sáng</span>
+                </button>
+                <button type="button" class="seg-btn" id="theme-dark-btn" data-theme-choice="dark">
+                  <i data-lucide="moon"></i><span>Tối</span>
+                </button>
               </div>
-              <p class="setting-desc">Tắt mặc định để ưu tiên xoay 360° thủ công bằng chuột hoặc cảm ứng.</p>
             </div>
-            <label class="switch" aria-label="Bật hoặc tắt tự động xoay vòng 3D">
-              <input type="checkbox" id="setting-autorotate" />
-              <span class="switch-slider"></span>
-            </label>
           </div>
 
-          <div class="setting-subcontrol">
-            <div class="range-head">
-              <label for="setting-rotate-speed">Tốc độ xoay vòng 3D</label>
-              <span id="setting-rotate-speed-val" class="tabular">0.6x</span>
-            </div>
-            <input
-              type="range"
-              id="setting-rotate-speed"
-              class="glass-range"
-              min="0.2"
-              max="2.0"
-              step="0.1"
-              value="0.6"
-            />
-          </div>
-
-          <div class="setting-actions-inline">
-            <button type="button" id="setting-reset-camera-btn" class="btn btn-glass btn-sm">
-              <i data-lucide="compass"></i>
-              <span>Đặt lại góc nhìn 3D</span>
-            </button>
-          </div>
-        </div>
-
-        <!-- Auto Refresh -->
-        <div class="setting-block">
-          <div class="setting-row-between">
-            <div class="setting-meta">
-              <div class="setting-label">
-                <i data-lucide="refresh-cw"></i>
-                <span>Chu kỳ tự làm mới dữ liệu</span>
+          <div class="setting-block compact">
+            <div class="setting-row-between">
+              <div class="setting-meta">
+                <div class="setting-label"><i data-lucide="rotate-cw"></i><span>Tự xoay vòng 3D</span></div>
+                <p class="setting-desc">Ưu tiên xoay tay 360° khi tắt.</p>
               </div>
-              <p class="setting-desc">Tự động kéo dữ liệu mới nhất khi đang kết nối Apps Script.</p>
-            </div>
-            <label class="switch" aria-label="Bật hoặc tắt tự làm mới dữ liệu">
-              <input type="checkbox" id="setting-autorefresh" />
-              <span class="switch-slider"></span>
-            </label>
-          </div>
-
-          <div class="setting-subcontrol">
-            <div class="refresh-minutes-row">
-              <label for="setting-refresh-minutes" class="refresh-minutes-label">
-                <i data-lucide="clock"></i>
-                <span>Chu kỳ làm mới</span>
+              <label class="switch" aria-label="Bật hoặc tắt tự động xoay vòng 3D">
+                <input type="checkbox" id="setting-autorotate" />
+                <span class="switch-slider"></span>
               </label>
-              <div class="refresh-minutes-input-wrap">
-                <input
-                  type="number"
-                  id="setting-refresh-minutes"
-                  class="glass-input tabular refresh-minutes-input"
-                  min="1"
-                  max="1440"
-                  step="1"
-                  value="5"
-                  aria-label="Chu kỳ làm mới tính bằng phút, tối đa 1440 phút"
-                />
-                <span class="refresh-minutes-unit">phút (1 – 1440)</span>
+            </div>
+            <div class="setting-subcontrol compact-sub">
+              <div class="range-head">
+                <label for="setting-rotate-speed">Tốc độ</label>
+                <span id="setting-rotate-speed-val" class="tabular">0.6x</span>
+              </div>
+              <input type="range" id="setting-rotate-speed" class="glass-range" min="0.2" max="2.0" step="0.1" value="0.6" />
+            </div>
+            <div class="setting-actions-inline" style="margin-top:8px">
+              <button type="button" id="setting-reset-camera-btn" class="btn btn-glass btn-sm">
+                <i data-lucide="compass"></i><span>Đặt lại góc nhìn</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="setting-block compact">
+            <div class="setting-row-between">
+              <div class="setting-meta">
+                <div class="setting-label"><i data-lucide="refresh-cw"></i><span>Tự làm mới dữ liệu</span></div>
+                <p class="setting-desc">Tối đa 1440 phút/lần khi Live.</p>
+              </div>
+              <label class="switch" aria-label="Bật hoặc tắt tự làm mới dữ liệu">
+                <input type="checkbox" id="setting-autorefresh" />
+                <span class="switch-slider"></span>
+              </label>
+            </div>
+            <div class="setting-subcontrol compact-sub">
+              <div class="refresh-minutes-row">
+                <label for="setting-refresh-minutes" class="refresh-minutes-label">
+                  <i data-lucide="clock"></i><span>Chu kỳ</span>
+                </label>
+                <div class="refresh-minutes-input-wrap">
+                  <input
+                    type="number"
+                    id="setting-refresh-minutes"
+                    class="glass-input tabular refresh-minutes-input"
+                    min="1"
+                    max="1440"
+                    step="1"
+                    value="5"
+                    aria-label="Chu kỳ làm mới tính bằng phút, tối đa 1440 phút"
+                  />
+                  <span class="refresh-minutes-unit">phút (1–1440)</span>
+                </div>
               </div>
             </div>
           </div>
         </div>
 
-        <!-- AI Assistant & Voice (Fixed: Linh Nhi) -->
-        <div class="setting-block">
-          <div class="setting-meta">
-            <div class="setting-label">
-              <i data-lucide="mic"></i>
-              <span>Trợ lý AI Linh Nhi &amp; Giọng nói</span>
-            </div>
-            <p class="setting-desc">Trợ lý mặc định duy nhất của hệ thống là <strong>Linh Nhi</strong> — hỗ trợ gọi rảnh tay trên điện thoại/máy tính.</p>
-          </div>
-          <div class="setting-row-between" style="margin-top:10px">
-            <div class="setting-meta">
-              <div class="setting-label">
-                <i data-lucide="audio-waveform"></i>
-                <span>Lắng nghe lệnh gọi bằng giọng nói</span>
+        <!-- TAB 2: Linh Nhi AI & Voice -->
+        <div class="settings-tab-panel hidden" data-settings-panel="assistant">
+          <div class="setting-block compact">
+            <div class="setting-row-between">
+              <div class="setting-meta">
+                <div class="setting-label"><i data-lucide="audio-waveform"></i><span>Gọi giọng nói "Linh Nhi"</span></div>
+                <p class="setting-desc" id="setting-voice-wake-desc">Gọi "Linh Nhi" để mở trợ lý rảnh tay.</p>
               </div>
-              <p class="setting-desc" id="setting-voice-wake-desc">Gọi "Linh Nhi" để mở trợ lý rảnh tay trên điện thoại/máy tính.</p>
+              <label class="switch" aria-label="Bật hoặc tắt lắng nghe lệnh gọi bằng giọng nói">
+                <input type="checkbox" id="setting-voice-wake" />
+                <span class="switch-slider"></span>
+              </label>
             </div>
-            <label class="switch" aria-label="Bật hoặc tắt lắng nghe lệnh gọi bằng giọng nói">
-              <input type="checkbox" id="setting-voice-wake" />
-              <span class="switch-slider"></span>
-            </label>
-          </div>
-          <div class="setting-row-between" style="margin-top:8px">
-            <div class="setting-meta">
-              <div class="setting-label">
-                <i data-lucide="volume-2"></i>
-                <span>Đọc phản hồi bằng giọng nói</span>
+            <div class="setting-row-between" style="margin-top:12px;padding-top:10px;border-top:1px solid var(--divider-color)">
+              <div class="setting-meta">
+                <div class="setting-label"><i data-lucide="volume-2"></i><span>Đọc phản hồi bằng giọng nói</span></div>
+                <p class="setting-desc">Tự đọc ngắn gọn khi anh hỏi bằng Micro.</p>
               </div>
-              <p class="setting-desc">Tự đọc ngắn gọn câu trả lời khi anh hỏi bằng Micro.</p>
+              <label class="switch" aria-label="Bật hoặc tắt đọc phản hồi bằng giọng nói">
+                <input type="checkbox" id="setting-voice-tts" />
+                <span class="switch-slider"></span>
+              </label>
             </div>
-            <label class="switch" aria-label="Bật hoặc tắt đọc phản hồi bằng giọng nói">
-              <input type="checkbox" id="setting-voice-tts" />
-              <span class="switch-slider"></span>
-            </label>
           </div>
-          <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--divider-color)">
+
+          <div class="setting-block compact">
             <div class="setting-meta">
-              <div class="setting-label">
-                <i data-lucide="sparkles"></i>
-                <span>Gemini API Key (Free Tier — Tùy chọn cho Demo)</span>
-              </div>
-              <p class="setting-desc">Chỉ lưu <code>localStorage</code> trên trình duyệt của anh. Khi lưu Key, hệ thống tự động kiểm tra các model Free Tier hoạt động tốt nhất. Khi đăng nhập Live Apps Script, hệ thống ưu tiên dùng <code>GEMINI_API_KEY</code> trong Script Properties.</p>
+              <div class="setting-label"><i data-lucide="sparkles"></i><span>Gemini API Key (Demo cục bộ)</span></div>
+              <p class="setting-desc">Lưu trong trình duyệt. Bản Live ưu tiên <code>GEMINI_API_KEY</code> trên Apps Script.</p>
             </div>
-            <div class="api-url-row">
-              <input
-                type="password"
-                id="setting-demo-gemini-key"
-                class="glass-input"
-                placeholder="AIza..."
-                autocomplete="off"
-                spellcheck="false"
-              />
-              <button type="button" id="setting-save-gemini-key-btn" class="btn btn-primary">
-                <i data-lucide="check"></i>
-                <span>Lưu &amp; Test Key</span>
+            <div class="api-url-row" style="margin-top:8px">
+              <input type="password" id="setting-demo-gemini-key" class="glass-input" placeholder="AIza..." autocomplete="off" spellcheck="false" />
+              <button type="button" id="setting-save-gemini-key-btn" class="btn btn-primary btn-sm">
+                <i data-lucide="check"></i><span>Lưu &amp; Test</span>
               </button>
-              <button type="button" id="setting-clear-gemini-key-btn" class="btn btn-glass">
+              <button type="button" id="setting-clear-gemini-key-btn" class="btn btn-glass btn-sm">
                 <span>Xóa</span>
               </button>
             </div>
@@ -713,89 +682,52 @@
           </div>
         </div>
 
-        <!-- Apps Script Web App API URL -->
-        <div class="setting-block">
-          <div class="setting-meta">
-            <div class="setting-label">
-              <i data-lucide="globe"></i>
-              <span>URL API Google Apps Script Web App</span>
+        <!-- TAB 3: API Connection, Password & Session -->
+        <div class="settings-tab-panel hidden" data-settings-panel="security">
+          <div class="setting-block compact">
+            <div class="setting-meta">
+              <div class="setting-label"><i data-lucide="globe"></i><span>URL API Apps Script (/exec)</span></div>
+              <p class="setting-desc">Lưu cục bộ trên trình duyệt của anh.</p>
             </div>
-            <p class="setting-desc">Địa chỉ triển khai `/exec` của backend Code.gs. Lưu cục bộ trong trình duyệt.</p>
-          </div>
-          <div class="api-url-row">
-            <input
-              type="url"
-              id="setting-api-url"
-              class="glass-input"
-              placeholder="https://script.google.com/macros/s/.../exec"
-              autocomplete="off"
-              spellcheck="false"
-            />
-            <button type="button" id="setting-save-api-btn" class="btn btn-primary">
-              <i data-lucide="check"></i>
-              <span>Lưu &amp; Kiểm tra</span>
-            </button>
-          </div>
-          <div id="setting-api-status" class="inline-status hidden"></div>
-        </div>
-
-        <!-- Change Login Password -->
-        <div class="setting-block">
-          <div class="setting-meta">
-            <div class="setting-label">
-              <i data-lucide="key-round"></i>
-              <span>Đổi mật khẩu đăng nhập</span>
-            </div>
-            <p class="setting-desc">Cập nhật mật khẩu quản trị (băm SHA-256 trong Script Properties). Tối thiểu 8 ký tự.</p>
-          </div>
-          <div class="password-change-grid">
-            <input
-              type="password"
-              id="setting-pw-current"
-              class="glass-input"
-              placeholder="Mật khẩu hiện tại"
-              autocomplete="current-password"
-            />
-            <div class="password-change-pair">
-              <input
-                type="password"
-                id="setting-pw-new"
-                class="glass-input"
-                placeholder="Mật khẩu mới (≥ 8 ký tự)"
-                autocomplete="new-password"
-              />
-              <input
-                type="password"
-                id="setting-pw-confirm"
-                class="glass-input"
-                placeholder="Nhập lại mật khẩu mới"
-                autocomplete="new-password"
-              />
-            </div>
-            <div class="password-change-actions">
-              <button type="button" id="setting-change-pw-btn" class="btn btn-primary btn-sm">
-                <i data-lucide="shield-check"></i>
-                <span>Cập nhật mật khẩu</span>
+            <div class="api-url-row" style="margin-top:8px">
+              <input type="url" id="setting-api-url" class="glass-input" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off" spellcheck="false" />
+              <button type="button" id="setting-save-api-btn" class="btn btn-primary btn-sm">
+                <i data-lucide="check"></i><span>Lưu</span>
               </button>
             </div>
+            <div id="setting-api-status" class="inline-status hidden"></div>
           </div>
-          <div id="setting-pw-status" class="inline-status hidden"></div>
-        </div>
 
-        <!-- Session Info & Logout -->
-        <div class="setting-block logout-block">
-          <div class="setting-row-between">
+          <div class="setting-block compact">
             <div class="setting-meta">
-              <div class="setting-label">
-                <i data-lucide="log-out"></i>
-                <span>Phiên làm việc hiện tại</span>
-              </div>
-              <p class="setting-desc" id="setting-session-info">Đang hoạt động</p>
+              <div class="setting-label"><i data-lucide="key-round"></i><span>Đổi mật khẩu quản trị</span></div>
+              <p class="setting-desc">Tối thiểu 8 ký tự (băm SHA-256 trên backend).</p>
             </div>
-            <button type="button" id="setting-logout-btn" class="btn btn-danger">
-              <i data-lucide="log-out"></i>
-              <span>Đăng xuất</span>
-            </button>
+            <div class="password-change-grid">
+              <input type="password" id="setting-pw-current" class="glass-input" placeholder="Mật khẩu hiện tại" autocomplete="current-password" />
+              <div class="password-change-pair">
+                <input type="password" id="setting-pw-new" class="glass-input" placeholder="Mật khẩu mới (≥ 8 ký tự)" autocomplete="new-password" />
+                <input type="password" id="setting-pw-confirm" class="glass-input" placeholder="Nhập lại mật khẩu mới" autocomplete="new-password" />
+              </div>
+              <div class="password-change-actions">
+                <button type="button" id="setting-change-pw-btn" class="btn btn-primary btn-sm">
+                  <i data-lucide="shield-check"></i><span>Cập nhật</span>
+                </button>
+              </div>
+            </div>
+            <div id="setting-pw-status" class="inline-status hidden"></div>
+          </div>
+
+          <div class="setting-block compact logout-block">
+            <div class="setting-row-between">
+              <div class="setting-meta">
+                <div class="setting-label"><i data-lucide="log-out"></i><span>Phiên đăng nhập</span></div>
+                <p class="setting-desc" id="setting-session-info">Đang hoạt động</p>
+              </div>
+              <button type="button" id="setting-logout-btn" class="btn btn-danger btn-sm">
+                <i data-lucide="log-out"></i><span>Đăng xuất</span>
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -1033,8 +965,9 @@
     <button id="assistant-fab" type="button" class="assistant-orb-btn" title="Mở trợ lý Linh Nhi (Ctrl+K)" aria-label="Mở trợ lý Linh Nhi">
       <img
         id="assistant-avatar-img"
-        src="./assets/linh-nhi-avatar.png"
+        src="./assets/linh-nhi-avatar.jpg"
         alt="Linh Nhi"
+        decoding="async"
         class="assistant-orb-img"
         onerror="this.classList.add('hidden');this.nextElementSibling.classList.remove('hidden');"
       />
@@ -1090,7 +1023,7 @@
                 <i data-lucide="panel-left"></i>
               </button>
               <h2 class="modal-title assistant-title-wrap">
-                <img src="./assets/linh-nhi-avatar.png" alt="Linh Nhi" class="assistant-header-avatar" />
+                <img src="./assets/linh-nhi-avatar.jpg" alt="Linh Nhi" decoding="async" class="assistant-header-avatar" />
                 <span id="assistant-modal-name">Linh Nhi</span>
               </h2>
               <select id="assistant-model-select" class="assistant-model-select compact-model-select" aria-label="Chọn model Gemini"></select>
@@ -1150,6 +1083,6 @@
   <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
 
   <!-- Main ES Module Entry -->
-  <script type="module" src="./js/app.js"></script>
+  <script type="module" src="./js/app.js?v=16"></script>
 </body>
 </html>

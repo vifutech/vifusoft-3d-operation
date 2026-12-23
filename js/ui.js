@@ -76,6 +76,7 @@ export class BadgeOverlay {
     this.onClickBadge = onClickBadge;
     this.onClickHQ = onClickHQ || (() => {});
     this.badgeEls = new Map();
+    this.lastBadgeState = new Map();
     this.hqEl = null;
     this._buildBadges();
   }
@@ -127,16 +128,35 @@ export class BadgeOverlay {
     for (const item of projected) {
       const el = this.badgeEls.get(item.id);
       if (!el) continue;
+      const prev = this.lastBadgeState.get(item.id);
       if (!item.visible) {
-        el.style.opacity = '0';
-        el.style.pointerEvents = 'none';
+        if (!prev || prev.visible) {
+          el.style.opacity = '0';
+          el.style.pointerEvents = 'none';
+          this.lastBadgeState.set(item.id, { visible: false });
+        }
+        continue;
+      }
+      const rx = Math.round(item.x * 2) / 2;
+      const ry = Math.round(item.y * 2) / 2;
+      const hov = Boolean(item.hovered);
+      const sel = Boolean(item.selected);
+      if (
+        prev &&
+        prev.visible &&
+        Math.abs(prev.x - rx) < 0.35 &&
+        Math.abs(prev.y - ry) < 0.35 &&
+        prev.hovered === hov &&
+        prev.selected === sel
+      ) {
         continue;
       }
       el.style.opacity = '1';
       el.style.pointerEvents = 'auto';
-      el.style.transform = `translate3d(${item.x.toFixed(1)}px, ${item.y.toFixed(1)}px, 0) translate(-50%, -100%)`;
-      el.classList.toggle('is-hovered', Boolean(item.hovered));
-      el.classList.toggle('is-selected', Boolean(item.selected));
+      el.style.transform = `translate3d(${rx}px, ${ry}px, 0) translate(-50%, -100%)`;
+      if (!prev || prev.hovered !== hov) el.classList.toggle('is-hovered', hov);
+      if (!prev || prev.selected !== sel) el.classList.toggle('is-selected', sel);
+      this.lastBadgeState.set(item.id, { visible: true, x: rx, y: ry, hovered: hov, selected: sel });
     }
 
     if (this.hqEl && hqPos) {

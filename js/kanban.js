@@ -72,7 +72,11 @@ export class KanbanView {
 
   _bindEvents() {
     const rerender = () => this.render(this.tasks);
-    this.searchInput.addEventListener('input', rerender);
+    let searchTimer = null;
+    this.searchInput.addEventListener('input', () => {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(rerender, 140);
+    });
     this.pillarFilter.addEventListener('change', rerender);
     this.priorityFilter.addEventListener('change', rerender);
     this.addBtn.addEventListener('click', () => {
@@ -124,12 +128,6 @@ export class KanbanView {
           <div class="kanban-col-body" data-dropzone="${col.id}">
             ${cardsHtml}
           </div>
-          <footer class="kanban-col-foot">
-            <button type="button" class="trello-add-card-btn" data-action="col-add" data-status="${col.id}">
-              <i data-lucide="plus"></i>
-              <span>Thêm việc</span>
-            </button>
-          </footer>
         </section>
       `;
     }).join('');
@@ -243,13 +241,6 @@ export class KanbanView {
         const task = this.tasks.find((t) => t.id === id);
         if (task && task.status === targetStatus) return;
         this.onStatusChange(id, targetStatus);
-      });
-    });
-
-    this.columnsEl.querySelectorAll('[data-action="col-add"]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const selectedPillar = this.pillarFilter.value !== 'all' ? this.pillarFilter.value : PILLARS[0].id;
-        this.onAddTask(selectedPillar, btn.dataset.status || 'todo');
       });
     });
 
