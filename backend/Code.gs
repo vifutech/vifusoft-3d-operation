@@ -301,6 +301,7 @@ function doGet(e) {
       return jsonResponse_({
         ok: true,
         service: 'VIFUSOFT 3D Operational Hub API',
+        apiVersion: 'v15',
         serverTime: new Date().toISOString(),
         passwordConfigured: Boolean(PropertiesService.getScriptProperties().getProperty('ADMIN_PASSWORD_HASH')),
       });
@@ -595,10 +596,12 @@ function buildDashboardPayload_() {
     });
   }
 
+  const geminiConfigured = Boolean(PropertiesService.getScriptProperties().getProperty('GEMINI_API_KEY'));
   return {
     ok: true,
     updatedAt: new Date().toISOString(),
-    geminiConfigured: Boolean(PropertiesService.getScriptProperties().getProperty('GEMINI_API_KEY')),
+    geminiConfigured: geminiConfigured,
+    availableModels: geminiConfigured ? getCachedVerifiedModels_() : [],
     metrics: metrics,
     tasks: tasks,
     aiJobs: readAiJobs_(ss),
@@ -822,23 +825,56 @@ function jsonResponse_(payload) {
 /* ==================== GEMINI AI PROXY & DAILY BRIEFING ==================== */
 
 const DEFAULT_FREE_MODELS = [
-  'gemini-3.8-flash',
-  'gemini-4-hydrogen',
-  'gemini-3.6-flash',
-  'gemini-3.5-flash-lite',
   'gemini-2.5-flash-lite',
+  'gemini-2.5-flash',
+  'gemini-3-flash-preview',
+  'gemini-3.1-flash-lite-preview',
+  'gemini-2.0-flash-lite',
 ];
+
+const VERIFIED_MODELS_CACHE_KEY = 'vifu_verified_models_v15';
 
 function isFreeTierTextModel_(modelId) {
   const id = String(modelId || '').replace(/^models\//, '').toLowerCase();
   if (!id.startsWith('gemini-')) return false;
-  if (/(embedding|aqa|imagen|veo|tts|live|native-audio|audio-preview|robotics|computer-use|image-generation|flash-image|banana|omni|whisper|bison|gecko)/.test(id)) {
+  if (/(embedding|aqa|imagen|veo|tts|live|native-audio|audio-preview|robotics|computer-use|image-generation|flash-image|image|banana|omni|whisper|bison|gecko|gemma|learnlm|deep-research|gemini-1\.)/.test(id)) {
     return false;
   }
-  if (/(gemini-1\.|gemini-2\.0|gemini-2\.5-pro|gemini-2\.5-flash$|-pro-|-pro$|carbon|neon|ultra)/.test(id)) {
+  if (/(-pro-|-pro$|carbon|neon|ultra)/.test(id)) {
     return false;
   }
   return true;
+}
+
+function formatModelLabel_(id) {
+  const pretty = String(id || '')
+    .replace(/^gemini-/i, 'Gemini ')
+    .replace(/-/g, ' ')
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+  return pretty;
+}
+
+function getCachedVerifiedModels_() {
+  const cache = CacheService.getScriptCache();
+  try {
+    const raw = cache.get(VERIFIED_MODELS_CACHE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    }
+  } catch (err) {
+    // ignore cache parse errors
+  }
+  const probe = handleProbeModels_();
+  if (probe && probe.ok && Array.isArray(probe.available) && probe.available.length > 0) {
+    try {
+      cache.put(VERIFIED_MODELS_CACHE_KEY, JSON.stringify(probe.available), 6 * 60 * 60);
+    } catch (err) {
+      // ignore
+    }
+    return probe.available;
+  }
+  return [];
 }
 
 function handleProbeModels_() {
@@ -898,11 +934,7 @@ function handleProbeModels_() {
       );
       const code = testRes.getResponseCode();
       if (code >= 200 && code < 300) {
-        const pretty = id
-          .replace(/^gemini-/i, 'Gemini ')
-          .replace(/-/g, ' ')
-          .replace(/\b\w/g, (c) => c.toUpperCase());
-        available.push({ id: id, label: pretty + ' (Free)', shortLabel: id.replace(/^gemini-/i, ''), freeTier: true });
+        available.push({ id: id, label: formatModelLabel_(id), shortLabel: id.replace(/^gemini-/i, ''), freeTier: true });
       } else {
         const j = JSON.parse(testRes.getContentText() || '{}');
         blocked.push({ id: id, status: code, reason: (j.error && j.error.message) || 'HTTP ' + code });
@@ -989,54 +1021,120 @@ function handleAssistant_(message, context) {
 
   const rawModel = String((context && context.model) || DEFAULT_FREE_MODELS[0]).trim();
   const preferred = /^gemini-[a-z0-9.\-]+$/i.test(rawModel) ? rawModel : DEFAULT_FREE_MODELS[0];
-  const tryOrder = [preferred].concat(DEFAULT_FREE_MODELS.filter((id) => id !== preferred)).slice(0, 4);
-
-  let lastErr = '';
-  for (let i = 0; i < tryOrder.length; i++) {
-    const model = tryOrder[i];
-    const endpoint =
-      'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent?key=' +
-      encodeURIComponent(apiKey);
-    const payload = {
-      systemInstruction: { parts: [{ text: systemText }] },
-      contents: contents,
-      generationConfig: {
-        temperature: 0.55,
-        maxOutputTokens: 8192,
-      },
-    };
-    try {
-      const res = UrlFetchApp.fetch(endpoint, {
-        method: 'post',
-        contentType: 'application/json',
-        payload: JSON.stringify(payload),
-        muteHttpExceptions: true,
+  const cachedIds = [];
+  try {
+    const rawCache = CacheService.getScriptCache().get(VERIFIED_MODELS_CACHE_KEY);
+    if (rawCache) {
+      JSON.parse(rawCache).forEach((m) => {
+        if (m && m.id) cachedIds.push(String(m.id));
       });
-      const code = res.getResponseCode();
-      const json = JSON.parse(res.getContentText() || '{}');
-      if (code >= 200 && code < 300) {
-        const parts = (json.candidates && json.candidates[0] && json.candidates[0].content && json.candidates[0].content.parts) || [];
-        const rawText = parts.map((p) => p.text || '').join('').trim();
-        const extracted = extractVifuAction_(rawText);
-        return {
-          ok: true,
-          engine: model,
-          fallbackUsed: model !== preferred,
-          reply: extracted.cleanText || 'Em chưa nhận được nội dung phản hồi phù hợp từ Gemini.',
-          suggestedAction: extracted.suggestedAction || null,
-        };
-      }
-      const errMsg = (json.error && json.error.message) || 'Không rõ lỗi';
-      lastErr = 'Lỗi Gemini API (' + model + ', HTTP ' + code + '): ' + errMsg;
-      const canFallback = code === 404 || code === 403 || (code === 429 && /limit:\s*0|not found|not supported|deprecated/i.test(errMsg));
-      if (!canFallback) {
-        return { ok: false, message: lastErr };
-      }
-    } catch (err) {
-      return { ok: false, message: 'Không gọi được Gemini API: ' + (err.message || String(err)) };
     }
+  } catch (err) {
+    // ignore
   }
-  return { ok: false, message: lastErr || 'Không tìm thấy model Gemini Free Tier khả dụng.' };
+  const tryOrder = [];
+  [preferred].concat(cachedIds).concat(DEFAULT_FREE_MODELS).forEach((id) => {
+    if (id && tryOrder.indexOf(id) === -1) tryOrder.push(id);
+  });
+
+  const tried = {};
+  let lastErr = '';
+
+  function runCandidateList_(list) {
+    for (let i = 0; i < list.length; i++) {
+      const model = list[i];
+      if (tried[model]) continue;
+      tried[model] = true;
+      const endpoint =
+        'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent?key=' +
+        encodeURIComponent(apiKey);
+      const payload = {
+        systemInstruction: { parts: [{ text: systemText }] },
+        contents: contents,
+        generationConfig: {
+          temperature: 0.55,
+          maxOutputTokens: 8192,
+        },
+      };
+
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const res = UrlFetchApp.fetch(endpoint, {
+            method: 'post',
+            contentType: 'application/json',
+            payload: JSON.stringify(payload),
+            muteHttpExceptions: true,
+          });
+          const code = res.getResponseCode();
+          const json = JSON.parse(res.getContentText() || '{}');
+          if (code >= 200 && code < 300) {
+            const parts = (json.candidates && json.candidates[0] && json.candidates[0].content && json.candidates[0].content.parts) || [];
+            const rawText = parts.map((p) => p.text || '').join('').trim();
+            const extracted = extractVifuAction_(rawText);
+            return {
+              ok: true,
+              engine: model,
+              fallbackUsed: model !== preferred,
+              reply: extracted.cleanText || 'Em chưa nhận được nội dung phản hồi phù hợp từ Gemini.',
+              suggestedAction: extracted.suggestedAction || null,
+            };
+          }
+          const errMsg = (json.error && json.error.message) || 'Không rõ lỗi';
+          lastErr = 'Lỗi Gemini API (' + model + ', HTTP ' + code + '): ' + errMsg;
+          if (code === 404) {
+            try { CacheService.getScriptCache().remove(VERIFIED_MODELS_CACHE_KEY); } catch (e) {}
+          }
+          if (code === 503 && attempt === 0) {
+            Utilities.sleep(800);
+            continue;
+          }
+          const canFallback =
+            code === 503 ||
+            code === 500 ||
+            code === 502 ||
+            code === 504 ||
+            code === 429 ||
+            code === 404 ||
+            code === 403;
+          if (!canFallback) {
+            return { ok: false, fatal: true, message: lastErr };
+          }
+          break;
+        } catch (err) {
+          lastErr = 'Không gọi được Gemini API (' + model + '): ' + (err.message || String(err));
+          break;
+        }
+      }
+    }
+    return null;
+  }
+
+  const firstAttempt = runCandidateList_(tryOrder.slice(0, 6));
+  if (firstAttempt) return firstAttempt;
+
+  // Dynamic discovery fallback if every static/cached model hit 503/404/429
+  try {
+    const listRes = UrlFetchApp.fetch(
+      'https://generativelanguage.googleapis.com/v1beta/models?key=' + encodeURIComponent(apiKey),
+      { method: 'get', muteHttpExceptions: true }
+    );
+    if (listRes.getResponseCode() < 400) {
+      const listJson = JSON.parse(listRes.getContentText() || '{}');
+      const extra = (listJson.models || [])
+        .filter((m) => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.indexOf('generateContent') !== -1)
+        .map((m) => String(m.name || '').replace(/^models\//, ''))
+        .filter((id) => isFreeTierTextModel_(id) && !tried[id])
+        .slice(0, 4);
+      if (extra.length) {
+        const secondAttempt = runCandidateList_(extra);
+        if (secondAttempt) return secondAttempt;
+      }
+    }
+  } catch (err) {
+    // preserve original error
+  }
+
+  return { ok: false, message: lastErr || 'Các model Gemini Free Tier đang quá tải tạm thời. Anh thử lại sau vài giây nhé.' };
 }
 
 function extractVifuAction_(rawText) {

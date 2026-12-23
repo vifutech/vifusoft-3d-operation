@@ -27,7 +27,7 @@
     }
   </script>
 
-  <link rel="stylesheet" href="./css/styles.css?v=14" />
+  <link rel="stylesheet" href="./css/styles.css?v=15" />
 </head>
 <body>
   <!-- Fullscreen WebGL 3D Canvas Container -->
@@ -1028,11 +1028,8 @@
     </div>
   </div>
 
-  <!-- ==================== CIRCULAR NEON AI ASSISTANT ORB (LINH NHI 2X) & CHAT STUDIO ==================== -->
+  <!-- ==================== CIRCULAR NEON AI ASSISTANT ORB (LINH NHI 2X + INTEGRATED MIC) & CHAT STUDIO ==================== -->
   <div id="assistant-dock" class="assistant-dock hidden">
-    <button id="assistant-voice-fab" type="button" class="assistant-voice-fab" title="Gọi Linh Nhi bằng giọng nói" aria-label="Gọi Linh Nhi bằng giọng nói">
-      <i data-lucide="mic"></i>
-    </button>
     <button id="assistant-fab" type="button" class="assistant-orb-btn" title="Mở trợ lý Linh Nhi (Ctrl+K)" aria-label="Mở trợ lý Linh Nhi">
       <img
         id="assistant-avatar-img"
@@ -1046,6 +1043,9 @@
         <span class="orb-monogram">LN</span>
       </span>
       <span id="assistant-fab-label" class="sr-only">Linh Nhi</span>
+    </button>
+    <button id="assistant-voice-fab" type="button" class="assistant-voice-fab" title="Gọi Linh Nhi bằng giọng nói" aria-label="Gọi Linh Nhi bằng giọng nói">
+      <i data-lucide="mic"></i>
     </button>
   </div>
 
@@ -1093,6 +1093,7 @@
                 <img src="./assets/linh-nhi-avatar.png" alt="Linh Nhi" class="assistant-header-avatar" />
                 <span id="assistant-modal-name">Linh Nhi</span>
               </h2>
+              <select id="assistant-model-select" class="assistant-model-select compact-model-select" aria-label="Chọn model Gemini"></select>
               <span id="assistant-engine-pill" class="assistant-engine-pill">Cục bộ 0đ</span>
               <span id="assistant-wake-pill" class="assistant-wake-pill hidden"></span>
             </div>
@@ -1104,15 +1105,6 @@
                 <i data-lucide="x"></i>
               </button>
             </div>
-          </div>
-
-          <div class="assistant-model-bar">
-            <span class="assistant-model-label"><i data-lucide="sparkles"></i><span>Model Free Tier</span></span>
-            <select id="assistant-model-select" class="assistant-model-select" aria-label="Chọn model Gemini Free Tier"></select>
-            <button id="assistant-probe-models-btn" type="button" class="btn btn-glass btn-sm assistant-probe-btn" title="Kiểm tra các model Gemini Free Tier hoạt động thực tế">
-              <i data-lucide="shield-check"></i>
-              <span>Kiểm tra model</span>
-            </button>
           </div>
 
           <div id="assistant-voice-banner" class="assistant-voice-banner hidden" aria-live="polite">

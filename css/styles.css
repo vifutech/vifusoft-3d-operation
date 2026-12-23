@@ -5521,3 +5521,100 @@ svg.lucide {
     justify-content: center;
   }
 }
+
+/* ==========================================================================
+   V15 POLISH:
+   - Mic button tucked onto bottom-left rim of circular Linh Nhi orb
+   - Compact model selector directly in Chat Studio header
+   - Confirm Delete Modal stacked cleanly above Assistant Chat Studio
+   ========================================================================== */
+
+#confirm-modal.modal-overlay {
+  z-index: 1200 !important;
+}
+
+.assistant-dock {
+  display: block !important;
+  width: 116px;
+  height: 116px;
+}
+
+.assistant-dock .assistant-voice-fab {
+  position: absolute !important;
+  left: 2px;
+  bottom: 2px;
+  width: 38px !important;
+  height: 38px !important;
+  z-index: 4;
+  border: 2px solid #38bdf8 !important;
+  background: linear-gradient(135deg, rgba(13, 51, 96, 0.92), rgba(2, 132, 199, 0.92)) !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 12px rgba(2, 10, 28, 0.45), 0 0 10px rgba(56, 189, 248, 0.45) !important;
+}
+
+.assistant-dock .assistant-voice-fab:hover {
+  transform: scale(1.08);
+  color: #ffffff !important;
+}
+
+.assistant-dock .assistant-voice-fab i,
+.assistant-dock .assistant-voice-fab svg {
+  width: 18px;
+  height: 18px;
+}
+
+.compact-model-select {
+  height: 30px;
+  max-width: 175px;
+  padding: 0 24px 0 10px;
+  font-size: 11.5px;
+  font-weight: 600;
+  border-radius: 999px;
+  border: 1px solid var(--divider-color);
+  background: var(--seg-bg);
+  color: var(--text-primary);
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 768px) {
+  .assistant-dock {
+    width: 88px;
+    height: 88px;
+  }
+  .assistant-dock .assistant-voice-fab {
+    width: 31px !important;
+    height: 31px !important;
+    left: 1px;
+    bottom: 1px;
+  }
+  .assistant-dock .assistant-voice-fab i,
+  .assistant-dock .assistant-voice-fab svg {
+    width: 14px;
+    height: 14px;
+  }
+  .compact-model-select {
+    max-width: 152px;
+    font-size: 11px;
+    height: 28px;
+    padding: 0 22px 0 9px;
+  }
+  .assistant-header-left {
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+  .assistant-title-wrap {
+    font-size: 14px;
+    gap: 6px;
+    white-space: nowrap;
+  }
+  .assistant-engine-pill {
+    display: none !important;
+  }
+  .assistant-header-avatar {
+    width: 24px;
+    height: 24px;
+  }
+}

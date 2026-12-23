@@ -821,6 +821,9 @@ class OperationalHubApp {
     this.badgeOverlay.updateStats(this.dashboard.tasks);
     updateOverviewHud(this.dashboard, this.settings.theme, (pillarId) => this.openPillar(pillarId));
     this.alertsPopover?.updateBadge(this.dashboard);
+    if (Array.isArray(this.dashboard.availableModels) && this.dashboard.availableModels.length > 0) {
+      this.assistantModal?.applyVerifiedModels(this.dashboard.availableModels);
+    }
     this.assistantModal?.syncEngineBadge();
     if (this.matrixModal?.isOpen()) {
       this.matrixModal.render();

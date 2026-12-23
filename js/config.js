@@ -33,15 +33,15 @@ export const DEFAULT_SETTINGS = {
   assistantName: ASSISTANT_NAME,
   voiceWake: false,
   voiceTts: false,
-  geminiModel: 'gemini-3.8-flash',
+  geminiModel: 'gemini-2.5-flash-lite',
 };
 
 export const GEMINI_MODELS = [
-  { id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash (Free)', shortLabel: '3.8 Flash', freeTier: true },
-  { id: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen (Free)', shortLabel: '4 Hydrogen', freeTier: true },
-  { id: 'gemini-3.6-flash', label: 'Gemini 3.6 Flash (Free)', shortLabel: '3.6 Flash', freeTier: true },
-  { id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite (Free)', shortLabel: '3.5 Lite', freeTier: true },
-  { id: 'gemini-2.5-flash-lite', label: 'Gemini 2.5 Flash-Lite (Free)', shortLabel: '2.5 Lite', freeTier: true },
+  { id: 'gemini-2.5-flash-lite', label: 'Gemini 2.5 Flash-Lite', shortLabel: '2.5 Lite', freeTier: true },
+  { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash', shortLabel: '2.5 Flash', freeTier: true },
+  { id: 'gemini-3-flash-preview', label: 'Gemini 3 Flash Preview', shortLabel: '3 Flash', freeTier: true },
+  { id: 'gemini-3.1-flash-lite-preview', label: 'Gemini 3.1 Flash-Lite', shortLabel: '3.1 Lite', freeTier: true },
+  { id: 'gemini-2.0-flash-lite', label: 'Gemini 2.0 Flash-Lite', shortLabel: '2.0 Lite', freeTier: true },
 ];
 
 export const AI_ASSIGNEE_LABELS = {

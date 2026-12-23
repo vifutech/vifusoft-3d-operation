@@ -183,7 +183,6 @@ export class AssistantModal {
     this.convListEl = document.getElementById('chat-conv-list');
 
     this.modelSelect = document.getElementById('assistant-model-select');
-    this.probeBtn = document.getElementById('assistant-probe-models-btn');
 
     this.messagesEl = document.getElementById('assistant-messages');
     this.voiceBannerEl = document.getElementById('assistant-voice-banner');
@@ -348,24 +347,12 @@ export class AssistantModal {
     this.syncEngineBadge();
   }
 
-  async runProbeModels({ silent = false } = {}) {
+  async runProbeModels({ silent = true } = {}) {
     if (!this.onProbeModels) return null;
-    if (this.probeBtn) {
-      this.probeBtn.disabled = true;
-      this.probeBtn.innerHTML = '<i data-lucide="loader-2" class="spin"></i><span>Đang test…</span>';
-      refreshIcons(this.probeBtn);
-    }
     try {
       const res = await this.onProbeModels();
       if (res && res.ok && Array.isArray(res.available) && res.available.length > 0) {
         this.applyVerifiedModels(res.available);
-        const blockedCount = (res.blocked || []).length;
-        if (!silent) {
-          showToast(
-            `Tìm thấy ${res.available.length} model Free Tier khả dụng${blockedCount ? ` (đã lọc bỏ ${blockedCount} model bị chặn)` : ''}.`,
-            'success'
-          );
-        }
         return res;
       }
       if (!silent) {
@@ -375,12 +362,6 @@ export class AssistantModal {
     } catch (err) {
       if (!silent) showToast(err.message || 'Không kiểm tra được model Gemini.', 'error');
       return null;
-    } finally {
-      if (this.probeBtn) {
-        this.probeBtn.disabled = false;
-        this.probeBtn.innerHTML = '<i data-lucide="shield-check"></i><span>Kiểm tra model</span>';
-        refreshIcons(this.probeBtn);
-      }
     }
   }
 
@@ -400,12 +381,11 @@ export class AssistantModal {
     this.sidebarCloseMobileBtn?.addEventListener('click', () => this._setMobileSidebarOpen(false));
     this.sidebarBackdrop?.addEventListener('click', () => this._setMobileSidebarOpen(false));
 
-    // Model selector & probe
+    // Model selector
     this.modelSelect?.addEventListener('change', () => {
       this.onSelectGeminiModel(this.modelSelect.value);
       this.syncEngineBadge();
     });
-    this.probeBtn?.addEventListener('click', () => this.runProbeModels({ silent: false }));
 
     // File attachments
     this.attachBtn?.addEventListener('click', () => this.fileInput?.click());
@@ -919,18 +899,19 @@ export class AssistantModal {
   }
 
   syncEngineBadge() {
-    if (!this.enginePillEl) return;
     const status = this.getGeminiStatus() || { active: false, label: 'Cục bộ 0đ' };
-    if (status.active) {
-      const mObj = this.models.find((m) => m.id === this.getGeminiModel());
-      this.enginePillEl.textContent = mObj ? mObj.shortLabel || mObj.label : status.label;
-    } else {
+    if (this.enginePillEl) {
+      // Hide redundant badge when Gemini is active since the compact model selector sits right beside Linh Nhi
+      this.enginePillEl.classList.toggle('hidden', Boolean(status.active));
       this.enginePillEl.textContent = status.label;
+      this.enginePillEl.classList.toggle('is-gemini', Boolean(status.active));
     }
-    if (this.modelSelect && this.models.some((m) => m.id === this.getGeminiModel())) {
-      this.modelSelect.value = this.getGeminiModel();
+    if (this.modelSelect) {
+      this.modelSelect.classList.toggle('hidden', !status.active && !this.models.length);
+      if (this.models.some((m) => m.id === this.getGeminiModel())) {
+        this.modelSelect.value = this.getGeminiModel();
+      }
     }
-    this.enginePillEl.classList.toggle('is-gemini', Boolean(status.active));
   }
 
   syncVoiceState(mode) {
@@ -1335,7 +1316,13 @@ export class AssistantModal {
         typingEl.remove();
         if (res && res.ok) {
           if (res.fallbackUsed && res.engine) {
-            showToast(`Model cũ không khả dụng — Linh Nhi đã tự chuyển sang ${res.engine}.`, 'info');
+            if (!this.models.some((m) => m.id === res.engine)) {
+              this.models.push({ id: res.engine, label: res.engine, shortLabel: res.engine.replace(/^gemini-/i, ''), freeTier: true });
+              this._renderModelOptions();
+            }
+            this.onSelectGeminiModel(res.engine);
+            if (this.modelSelect) this.modelSelect.value = res.engine;
+            showToast(`Model trước đang quá tải — Linh Nhi đã tự chuyển sang ${res.engine}.`, 'info');
           }
           const { previewAction, quickButton } = this._buildPreviewFromGeminiAction(res.suggestedAction);
           const reply = res.reply || 'Em chưa nhận được nội dung phù hợp từ Gemini ạ.';
@@ -1343,7 +1330,7 @@ export class AssistantModal {
           this._renderBotBubble(reply, { previewAction, quickButton, speak: fromVoice });
           return;
         }
-        const errMsg = `Em chưa gọi được Gemini (${res?.message || 'Lỗi không xác định'}). Anh kiểm tra lại API Key hoặc nhấn **Kiểm tra model** ở thanh trên giúp em nhé.`;
+        const errMsg = `Em chưa gọi được Gemini (${res?.message || 'Lỗi không xác định'}). Anh chờ vài giây rồi thử gửi lại giúp em nhé.`;
         this._recordMessage('bot', errMsg);
         this._renderBotBubble(errMsg, {
           speak: false,
@@ -1359,7 +1346,7 @@ export class AssistantModal {
         return;
       } catch (err) {
         typingEl.remove();
-        const errMsg = `Lỗi kết nối Gemini: **${err.message}**\nAnh kiểm tra lại API Key Free Tier hoặc nhấn **Kiểm tra model** để lọc các model đang dùng được ạ.`;
+        const errMsg = `Hiện các model Gemini đang quá tải tạm thời (**${err.message}**).\nAnh thử gửi lại sau vài giây hoặc chọn model khác trên thanh tiêu đề giúp em nhé.`;
         this._recordMessage('bot', errMsg);
         this._renderBotBubble(errMsg, {
           speak: fromVoice,

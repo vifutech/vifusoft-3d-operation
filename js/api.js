@@ -57,11 +57,11 @@ function buildCompactSnapshot(snap = {}, todayIso = getTodayIso()) {
 function isFreeTierTextModel(modelName) {
   const id = String(modelName || '').replace(/^models\//, '').toLowerCase();
   if (!id.startsWith('gemini-')) return false;
-  if (/(embedding|aqa|imagen|veo|tts|live|native-audio|audio-preview|robotics|computer-use|image-generation|flash-image|banana|omni|whisper|bison|gecko)/.test(id)) {
+  if (/(embedding|aqa|imagen|veo|tts|live|native-audio|audio-preview|robotics|computer-use|image-generation|flash-image|image|banana|omni|whisper|bison|gecko|gemma|learnlm|deep-research|gemini-1\.)/.test(id)) {
     return false;
   }
-  // Exclude known paid-only tiers & retired 1.x / 2.0 endpoints
-  if (/(gemini-1\.|gemini-2\.0|gemini-2\.5-pro|gemini-2\.5-flash$|-pro-|-pro$|carbon|neon|ultra)/.test(id)) {
+  // Exclude known paid-only flagship tiers while keeping Flash / Flash-Lite / Hydrogen
+  if (/(-pro-|-pro$|carbon|neon|ultra)/.test(id)) {
     return false;
   }
   return true;
@@ -70,11 +70,10 @@ function isFreeTierTextModel(modelName) {
 function formatModelLabel(id) {
   const known = GEMINI_MODELS.find((m) => m.id === id);
   if (known) return known.label;
-  const pretty = id
+  return id
     .replace(/^gemini-/i, 'Gemini ')
     .replace(/-/g, ' ')
     .replace(/\b\w/g, (c) => c.toUpperCase());
-  return `${pretty} (Free)`;
 }
 
 function buildUserParts(message, attachments = []) {
@@ -317,6 +316,7 @@ export class HubApi {
       mode: 'live',
       updatedAt: data.updatedAt || new Date().toISOString(),
       geminiConfigured: Boolean(data.geminiConfigured),
+      availableModels: Array.isArray(data.availableModels) ? data.availableModels : null,
       metrics: data.metrics || {},
       tasks: Array.isArray(data.tasks) ? data.tasks : [],
       aiJobs: Array.isArray(data.aiJobs) ? data.aiJobs : [],
@@ -435,41 +435,94 @@ export class HubApi {
     const fallbackIds = Array.isArray(context.fallbackModels) && context.fallbackModels.length
       ? context.fallbackModels
       : GEMINI_MODELS.map((m) => m.id);
-    const tryOrder = [preferred, ...fallbackIds.filter((id) => id !== preferred)].slice(0, 4);
+    const tryOrder = [...new Set([preferred, ...fallbackIds, ...GEMINI_MODELS.map((m) => m.id)])].slice(0, 6);
+    const tried = new Set();
 
-    let lastErrMsg = '';
-    for (const model of tryOrder) {
-      try {
-        const { ok, status, json } = await this._invokeBrowserModel(model, systemText, contents);
-        if (ok) {
-          const parts = json?.candidates?.[0]?.content?.parts || [];
-          const rawText = parts.map((p) => p.text || '').join('').trim();
-          const { cleanText, suggestedAction } = extractVifuAction(rawText);
-          return {
-            ok: true,
-            engine: model,
-            fallbackUsed: model !== preferred,
-            reply: cleanText || 'Em chưa nhận được nội dung phản hồi phù hợp từ Gemini. Anh thử diễn đạt lại giúp em nhé.',
-            suggestedAction,
-          };
-        }
-        const msg = json?.error?.message || `HTTP ${status}`;
-        lastErrMsg = `Lỗi Gemini (${model}, HTTP ${status}): ${msg}`;
-        const canFallback = status === 404 || status === 403 || (status === 429 && /limit:\s*0|not found|not supported|deprecated/i.test(msg));
-        if (!canFallback) {
-          throw new Error(lastErrMsg);
-        }
-      } catch (err) {
-        if (err.name === 'AbortError') {
-          throw new Error('Quá thời gian chờ phản hồi từ Gemini API.');
-        }
-        lastErrMsg = err.message || String(err);
-        if (!/HTTP (404|403|429)/i.test(lastErrMsg)) {
-          throw err;
+    const tryModelList = async (modelsToTry) => {
+      let errMsg = '';
+      for (const model of modelsToTry) {
+        if (tried.has(model)) continue;
+        tried.add(model);
+        // Retry once after 800ms on transient 503 high-demand spikes
+        for (let attempt = 0; attempt < 2; attempt++) {
+          try {
+            const { ok, status, json } = await this._invokeBrowserModel(model, systemText, contents);
+            if (ok) {
+              const parts = json?.candidates?.[0]?.content?.parts || [];
+              const rawText = parts.map((p) => p.text || '').join('').trim();
+              const { cleanText, suggestedAction } = extractVifuAction(rawText);
+              return {
+                done: true,
+                result: {
+                  ok: true,
+                  engine: model,
+                  fallbackUsed: model !== preferred,
+                  reply: cleanText || 'Em chưa nhận được nội dung phản hồi phù hợp từ Gemini. Anh thử diễn đạt lại giúp em nhé.',
+                  suggestedAction,
+                },
+              };
+            }
+            const msg = json?.error?.message || `HTTP ${status}`;
+            errMsg = `Lỗi Gemini API (${model}, HTTP ${status}): ${msg}`;
+            if (status === 503 && attempt === 0) {
+              await new Promise((r) => setTimeout(r, 800));
+              continue;
+            }
+            const canFallback =
+              status === 503 ||
+              status === 500 ||
+              status === 502 ||
+              status === 504 ||
+              status === 429 ||
+              status === 404 ||
+              status === 403;
+            if (!canFallback) {
+              throw new Error(errMsg);
+            }
+            break;
+          } catch (err) {
+            if (err.name === 'AbortError') {
+              errMsg = `Quá thời gian chờ model ${model}.`;
+              break;
+            }
+            errMsg = err.message || String(err);
+            if (!/(HTTP (403|404|429|500|502|503|504)|Quá thời gian)/i.test(errMsg)) {
+              throw err;
+            }
+            if (/HTTP 503/i.test(errMsg) && attempt === 0) {
+              await new Promise((r) => setTimeout(r, 800));
+              continue;
+            }
+            break;
+          }
         }
       }
+      return { done: false, lastErrMsg: errMsg };
+    };
+
+    let attemptRes = await tryModelList(tryOrder);
+    if (attemptRes.done) return attemptRes.result;
+
+    // Last resort: dynamically discover live Free Tier models from the user's API key
+    try {
+      const listRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(this.demoGeminiKey)}`);
+      if (listRes.ok) {
+        const listJson = await listRes.json().catch(() => ({}));
+        const extra = (listJson.models || [])
+          .filter((m) => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
+          .map((m) => String(m.name || '').replace(/^models\//, ''))
+          .filter((id) => isFreeTierTextModel(id) && !tried.has(id))
+          .slice(0, 4);
+        if (extra.length) {
+          attemptRes = await tryModelList(extra);
+          if (attemptRes.done) return attemptRes.result;
+        }
+      }
+    } catch {
+      // keep original error
     }
-    throw new Error(lastErrMsg || 'Không tìm thấy model Gemini Free Tier khả dụng.');
+
+    throw new Error(attemptRes.lastErrMsg || 'Các model Gemini Free Tier đang quá tải tạm thời. Anh thử lại sau vài giây nhé.');
   }
 
   async _probeBrowserModels() {
