@@ -810,16 +810,17 @@ export class OperationalHubScene {
 
     const w = this.container.clientWidth || window.innerWidth;
     const h = this.container.clientHeight || window.innerHeight;
-    this.camera = new THREE.PerspectiveCamera(44, w / h, 0.2, 460);
-    this.camera.position.copy(DEFAULT_CAMERA_POS);
+    const framing = this._getResponsiveFraming(w, h);
+    this.camera = new THREE.PerspectiveCamera(framing.fov, w / h, 0.2, 460);
+    this.camera.position.copy(framing.pos);
 
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
-    this.controls.target.copy(DEFAULT_TARGET);
+    this.controls.target.copy(framing.target);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.06;
     this.controls.enablePan = false;
     this.controls.minDistance = 12;
-    this.controls.maxDistance = 60;
+    this.controls.maxDistance = framing.maxDistance;
     this.controls.minPolarAngle = Math.PI * 0.14;
     this.controls.maxPolarAngle = Math.PI * 0.56;
     this.controls.autoRotate = this.autoRotate;
@@ -1636,13 +1637,55 @@ export class OperationalHubScene {
     };
   }
 
-  resetCamera() {
+  _getResponsiveFraming(w = this.container.clientWidth || window.innerWidth, h = this.container.clientHeight || window.innerHeight) {
+    const aspect = Math.max(0.32, w / Math.max(1, h));
+    if (aspect >= 1.05) {
+      return {
+        fov: 44,
+        pos: DEFAULT_CAMERA_POS.clone(),
+        target: DEFAULT_TARGET.clone(),
+        maxDistance: 60,
+        isPortrait: false,
+      };
+    }
+    // Mobile / portrait: center scene horizontally and widen framing so all 6 pillars + badges fit cleanly inside viewport width
+    const fov = 50;
+    const target = new THREE.Vector3(0, 0.8, 0);
+    const dir = new THREE.Vector3(0.08, 0.46, 0.88).normalize();
+    const halfSpan = 23.2; // encompasses PILLAR_R (14.8) + outer buildings + 2D badge pill width
+    const tanHalfH = Math.tan(THREE.MathUtils.degToRad(fov / 2)) * aspect;
+    const dist = Math.max(46, Math.min(126, halfSpan / Math.max(0.14, tanHalfH)));
+    return {
+      fov,
+      pos: target.clone().addScaledVector(dir, dist),
+      target,
+      maxDistance: Math.max(60, dist * 1.45),
+      isPortrait: true,
+    };
+  }
+
+  resetCamera(immediate = false) {
     this.setSelectedPillar(null);
+    const framing = this._getResponsiveFraming();
+    if (this.camera && this.camera.fov !== framing.fov) {
+      this.camera.fov = framing.fov;
+      this.camera.updateProjectionMatrix();
+    }
+    if (this.controls) {
+      this.controls.maxDistance = framing.maxDistance;
+    }
+    if (immediate) {
+      this.cameraTween = null;
+      this.camera.position.copy(framing.pos);
+      this.controls.target.copy(framing.target);
+      this.controls.update();
+      return;
+    }
     this.cameraTween = {
       startPos: this.camera.position.clone(),
-      endPos: DEFAULT_CAMERA_POS.clone(),
+      endPos: framing.pos,
       startTarget: this.controls.target.clone(),
-      endTarget: DEFAULT_TARGET.clone(),
+      endTarget: framing.target,
       elapsed: 0,
       duration: 0.8,
     };
@@ -1654,15 +1697,27 @@ export class OperationalHubScene {
     this._lastHoverCheck = 0;
     this._lastBgFrame = 0;
 
+    const initW = this.container.clientWidth || window.innerWidth;
+    const initH = this.container.clientHeight || window.innerHeight;
+    this._lastPortrait = initW < initH;
     this._onResize = () => {
       if (this.disposed) return;
       const w = this.container.clientWidth || window.innerWidth;
       const h = this.container.clientHeight || window.innerHeight;
+      const framing = this._getResponsiveFraming(w, h);
+      this.camera.fov = framing.fov;
       this.camera.aspect = w / h;
       this.camera.updateProjectionMatrix();
       this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, w <= 768 ? 1.25 : 1.5));
       this.renderer.setSize(w, h);
       this._domRect = dom.getBoundingClientRect();
+      const nowPortrait = w < h;
+      if (nowPortrait !== this._lastPortrait || nowPortrait) {
+        this._lastPortrait = nowPortrait;
+        if (!this.selectedPillarId) {
+          this.resetCamera(true);
+        }
+      }
       if (this.paused || this.backgroundOnly) {
         this.renderer.render(this.scene, this.camera);
       }

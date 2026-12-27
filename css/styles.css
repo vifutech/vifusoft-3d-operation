@@ -5758,3 +5758,327 @@ select option {
     height: 24px;
   }
 }
+
+/* ==========================================================================
+   V17 LIQUID GLASSMORPHISM 3-VARIABLE SYSTEM (FROM GLASSMORPHISM_GUIDE.md)
+   + 2/3 LINH NHI ORB + LINH NHI 2S RED GREETING SPEECH BUBBLE
+   ========================================================================== */
+
+:root {
+  --glass-frost: 0.22;
+  --glass-shine: 0.86;
+
+  --glass-blur-px: calc(5px + var(--glass-frost) * 18px);
+  --glass-blur-strong-px: calc(12px + var(--glass-frost) * 14px);
+  --glass-sat: calc(115% + var(--glass-shine) * 90%);
+  --glass-bright: calc(1.0 + var(--glass-shine) * 0.08);
+  --glass-alpha: calc(0.06 + var(--glass-frost) * 0.48);
+  --glass-alpha-strong: calc(0.46 + var(--glass-frost) * 0.42);
+  --glass-sheen-top: calc(0.04 + var(--glass-shine) * 0.19);
+  --glass-sheen-mid: calc(0.01 + var(--glass-shine) * 0.025);
+  --glass-sheen-bot: calc(0.025 + var(--glass-shine) * 0.09);
+  --glass-rim-hi: calc(0.18 + var(--glass-shine) * 0.52);
+  --glass-rim-lo: calc(0.06 + var(--glass-shine) * 0.18);
+  --glass-inner-glow: calc(0.03 + var(--glass-shine) * 0.09);
+}
+
+:root[data-theme="dark"] {
+  --glass-tint-rgb: 10, 26, 52;
+  --glass-tint-strong-rgb: 6, 16, 32;
+  --glass-bg: rgba(var(--glass-tint-rgb), var(--glass-alpha));
+  --glass-bg-strong: rgba(var(--glass-tint-strong-rgb), var(--glass-alpha-strong));
+  --glass-bg-subtle: rgba(14, 34, 68, 0.22);
+  --glass-sheen-grad: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, var(--glass-sheen-top)) 0%,
+    rgba(255, 255, 255, var(--glass-sheen-mid)) 46%,
+    rgba(125, 211, 252, var(--glass-sheen-bot)) 100%
+  );
+  --glass-border: rgba(226, 244, 255, calc(var(--glass-rim-lo) + 0.08));
+  --glass-border-hi: rgba(255, 255, 255, var(--glass-rim-hi));
+  --glass-shadow:
+    0 4px 14px rgba(0, 0, 0, 0.32),
+    0 20px 48px rgba(0, 0, 0, 0.44),
+    inset 0 1px 2px rgba(255, 255, 255, calc(var(--glass-shine) * 0.56)),
+    inset 1px 0 2px rgba(255, 255, 255, calc(var(--glass-shine) * 0.28)),
+    inset 0 -2px 5px rgba(0, 229, 255, calc(var(--glass-shine) * 0.20)),
+    inset 0 0 20px rgba(255, 255, 255, var(--glass-inner-glow));
+  --glass-text-shadow: 0 1px 5px rgba(0, 0, 0, 0.55);
+  --text-muted: #a4bed9;
+  --jade-bg: rgba(10, 26, 52, calc(var(--glass-alpha) + 0.06));
+  --jade-bg-strong: rgba(6, 16, 32, calc(var(--glass-alpha-strong) - 0.06));
+}
+
+:root[data-theme="light"] {
+  --glass-tint-rgb: 255, 255, 255;
+  --glass-tint-strong-rgb: 244, 249, 255;
+  --glass-alpha: calc(0.14 + var(--glass-frost) * 0.44);
+  --glass-alpha-strong: calc(0.60 + var(--glass-frost) * 0.30);
+  --glass-bg: rgba(var(--glass-tint-rgb), var(--glass-alpha));
+  --glass-bg-strong: rgba(var(--glass-tint-strong-rgb), var(--glass-alpha-strong));
+  --glass-bg-subtle: rgba(255, 255, 255, 0.24);
+  --glass-sheen-grad: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, calc(var(--glass-sheen-top) + 0.12)) 0%,
+    rgba(255, 255, 255, var(--glass-sheen-mid)) 48%,
+    rgba(220, 234, 248, calc(var(--glass-sheen-bot) + 0.04)) 100%
+  );
+  --glass-border: rgba(255, 255, 255, calc(var(--glass-rim-lo) + 0.34));
+  --glass-border-hi: rgba(255, 255, 255, calc(0.45 + var(--glass-shine) * 0.5));
+  --glass-shadow:
+    0 4px 12px rgba(28, 43, 64, 0.10),
+    0 20px 44px rgba(22, 36, 56, 0.18),
+    inset 0 2px 3px rgba(255, 255, 255, calc(0.45 + var(--glass-shine) * 0.5)),
+    inset 2px 0 3px rgba(255, 255, 255, calc(0.30 + var(--glass-shine) * 0.4)),
+    inset 0 -3px 6px rgba(255, 255, 255, calc(0.25 + var(--glass-shine) * 0.35)),
+    inset 0 0 18px rgba(255, 255, 255, var(--glass-inner-glow));
+  --glass-text-shadow: 0 1px 2px rgba(255, 255, 255, 0.72);
+  --text-muted: #2d4a68;
+  --jade-bg: rgba(255, 255, 255, calc(var(--glass-alpha) + 0.06));
+  --jade-bg-strong: rgba(244, 249, 255, calc(var(--glass-alpha) + 0.22));
+  --badge-bg: rgba(255, 255, 255, 0.42);
+  --badge-bg-hover: rgba(255, 255, 255, 0.68);
+}
+
+/* 4 Dark Glass Tints */
+:root[data-theme="dark"][data-glass-tint="crystal"] {
+  --glass-tint-rgb: 255, 255, 255;
+  --glass-tint-strong-rgb: 14, 22, 36;
+  --glass-alpha: calc(0.04 + var(--glass-frost) * 0.26);
+}
+:root[data-theme="dark"][data-glass-tint="ice"] {
+  --glass-tint-rgb: 14, 74, 130;
+  --glass-tint-strong-rgb: 7, 28, 54;
+}
+:root[data-theme="dark"][data-glass-tint="smoke"] {
+  --glass-tint-rgb: 18, 22, 30;
+  --glass-tint-strong-rgb: 10, 12, 18;
+}
+:root[data-theme="dark"][data-glass-tint="navy"] {
+  --glass-tint-rgb: 12, 26, 72;
+  --glass-tint-strong-rgb: 6, 14, 40;
+}
+
+/* 4 Light Glass Tints */
+:root[data-theme="light"][data-glass-tint="crystal"] {
+  --glass-tint-rgb: 255, 255, 255;
+  --glass-tint-strong-rgb: 252, 254, 255;
+}
+:root[data-theme="light"][data-glass-tint="ice"] {
+  --glass-tint-rgb: 196, 230, 255;
+  --glass-tint-strong-rgb: 228, 244, 255;
+}
+:root[data-theme="light"][data-glass-tint="smoke"] {
+  --glass-tint-rgb: 195, 206, 220;
+  --glass-tint-strong-rgb: 228, 235, 242;
+}
+:root[data-theme="light"][data-glass-tint="navy"] {
+  --glass-tint-rgb: 170, 202, 240;
+  --glass-tint-strong-rgb: 214, 230, 248;
+}
+
+/* Use :where() (specificity = 0) so fixed/absolute positions are NEVER overridden */
+:where(.glass-panel, .glass-strong, .jade-panel) {
+  position: relative;
+}
+
+.glass-panel,
+.jade-panel,
+.pillar-badge,
+.scene-hint,
+.fallback-card {
+  background-color: rgba(var(--glass-tint-rgb), var(--glass-alpha)) !important;
+  background-image: var(--glass-sheen-grad) !important;
+  backdrop-filter: blur(var(--glass-blur-px)) saturate(var(--glass-sat)) brightness(var(--glass-bright)) !important;
+  -webkit-backdrop-filter: blur(var(--glass-blur-px)) saturate(var(--glass-sat)) brightness(var(--glass-bright)) !important;
+  border: none !important;
+  box-shadow:
+    var(--glass-shadow),
+    inset 0 0 20px rgba(255, 255, 255, var(--glass-inner-glow)) !important;
+  text-shadow: var(--glass-text-shadow);
+}
+
+.glass-strong,
+.modal-card.glass-panel,
+.pillar-drawer.glass-panel,
+.login-card.glass-panel,
+.alerts-popover.jade-panel,
+.dt-popover.jade-panel,
+.mobile-menu-dropdown.jade-panel,
+.toast {
+  background-color: rgba(var(--glass-tint-strong-rgb), var(--glass-alpha-strong)) !important;
+  background-image: var(--glass-sheen-grad) !important;
+  backdrop-filter: blur(var(--glass-blur-strong-px)) saturate(var(--glass-sat)) brightness(var(--glass-bright)) !important;
+  -webkit-backdrop-filter: blur(var(--glass-blur-strong-px)) saturate(var(--glass-sat)) brightness(var(--glass-bright)) !important;
+  border: none !important;
+  box-shadow:
+    var(--glass-shadow),
+    inset 0 0 16px rgba(255, 255, 255, calc(var(--glass-inner-glow) * 0.75)) !important;
+}
+
+.glass-subcard,
+.trello-card,
+.task-card,
+.kpi-card,
+.setting-block {
+  background-color: rgba(var(--glass-tint-rgb), calc(var(--glass-alpha) * 0.92));
+  background-image: var(--glass-sheen-grad);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
+}
+
+/* Smooth optical gradient beveled rim via mask-composite */
+.glass-panel::before,
+.glass-strong::before,
+.jade-panel::before,
+.pillar-badge::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.5px;
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, var(--glass-rim-hi)) 0%,
+    rgba(255, 255, 255, 0.14) 38%,
+    rgba(255, 255, 255, 0.04) 62%,
+    rgba(255, 255, 255, calc(var(--glass-rim-hi) * 0.55)) 100%
+  );
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+}
+
+/* Override older .overview-hud::before inset ring cleanly so it uses optical rim */
+.overview-hud::before {
+  inset: 0 !important;
+  border: none !important;
+}
+
+/* Ultra-fine glass grain on translucent panels (never on .glass-strong so speech tails stay free) */
+.glass-panel:not(.glass-strong)::after,
+.jade-panel:not(.glass-strong)::after,
+.glass-noise::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  opacity: 0.032;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  pointer-events: none;
+}
+
+/* Shrink Linh Nhi orb to 2/3 current size (Desktop: 116->78px, Mobile: 88->60px) */
+.assistant-dock {
+  width: 78px !important;
+  height: 78px !important;
+}
+
+.assistant-orb-btn {
+  width: 78px !important;
+  height: 78px !important;
+  padding: 2.5px !important;
+  border-width: 2.5px !important;
+}
+
+.assistant-dock .assistant-voice-fab {
+  width: 28px !important;
+  height: 28px !important;
+  left: 0 !important;
+  bottom: 0 !important;
+}
+
+.assistant-dock .assistant-voice-fab i,
+.assistant-dock .assistant-voice-fab svg {
+  width: 14px !important;
+  height: 14px !important;
+}
+
+/* Linh Nhi 2-second Red Greeting Speech Bubble on Dashboard Login */
+.assistant-speech-bubble {
+  position: absolute !important;
+  right: 0;
+  bottom: calc(100% + 14px);
+  width: max-content;
+  max-width: min(260px, calc(100vw - 36px));
+  padding: 9px 14px;
+  border-radius: 14px;
+  background-color: rgba(255, 255, 255, 0.84) !important;
+  color: #dc2626;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.38;
+  cursor: pointer;
+  z-index: 40;
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  transition: opacity 240ms ease, transform 240ms ease;
+  animation: bubblePopIn 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  text-shadow: none;
+}
+
+:root[data-theme="dark"] .assistant-speech-bubble {
+  background-color: rgba(10, 18, 36, 0.86) !important;
+  color: #ff4d6d;
+}
+
+.assistant-speech-bubble.is-fading {
+  opacity: 0;
+  transform: translateY(6px) scale(0.96);
+  pointer-events: none;
+}
+
+.assistant-speech-bubble::after {
+  content: "";
+  position: absolute;
+  right: 28px;
+  top: 100%;
+  width: 0;
+  height: 0;
+  border-left: 8px solid transparent;
+  border-right: 8px solid transparent;
+  border-top: 9px solid rgba(255, 255, 255, 0.84);
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.16));
+  pointer-events: none;
+}
+
+:root[data-theme="dark"] .assistant-speech-bubble::after {
+  border-top-color: rgba(10, 18, 36, 0.86);
+}
+
+@keyframes bubblePopIn {
+  from {
+    opacity: 1;
+    transform: translateY(8px) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (max-width: 768px) {
+  .assistant-dock {
+    width: 60px !important;
+    height: 60px !important;
+  }
+  .assistant-orb-btn {
+    width: 60px !important;
+    height: 60px !important;
+  }
+  .assistant-dock .assistant-voice-fab {
+    width: 24px !important;
+    height: 24px !important;
+  }
+  .assistant-dock .assistant-voice-fab i,
+  .assistant-dock .assistant-voice-fab svg {
+    width: 12px !important;
+    height: 12px !important;
+  }
+  .assistant-speech-bubble::after {
+    right: 20px;
+  }
+}

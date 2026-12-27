@@ -2,12 +2,12 @@
  * VIFUSOFT 3D Operational Hub — Main Application Controller
  */
 
-import { ASSISTANT_NAME, PILLARS, DEFAULT_SETTINGS, STORAGE_KEYS } from './config.js?v=16';
-import { HubApi } from './api.js?v=16';
-import { OperationalHubScene } from './scene3d.js?v=16';
-import { KanbanView } from './kanban.js?v=16';
-import { AssistantModal } from './assistant.js?v=16';
-import { VoiceController } from './voice.js?v=16';
+import { ASSISTANT_NAME, PILLARS, DEFAULT_SETTINGS, STORAGE_KEYS, restoreGlassSettings } from './config.js?v=17';
+import { HubApi } from './api.js?v=17';
+import { OperationalHubScene } from './scene3d.js?v=17';
+import { KanbanView } from './kanban.js?v=17';
+import { AssistantModal } from './assistant.js?v=17';
+import { VoiceController } from './voice.js?v=17';
 import {
   AlertsPopover,
   BadgeOverlay,
@@ -19,7 +19,7 @@ import {
   setButtonLoading,
   showToast,
   updateOverviewHud,
-} from './ui.js?v=16';
+} from './ui.js?v=17';
 
 function loadSettings() {
   const rawInterval = Number(localStorage.getItem(STORAGE_KEYS.REFRESH_INTERVAL) || DEFAULT_SETTINGS.refreshInterval);
@@ -80,6 +80,8 @@ class OperationalHubApp {
     this.matrixOpenBtn = document.getElementById('matrix-open-btn');
     this.assistantDock = document.getElementById('assistant-dock');
     this.assistantFab = document.getElementById('assistant-fab');
+    this.assistantSpeechBubble = document.getElementById('assistant-speech-bubble');
+    this.greetingTimer = null;
     this.mobileMenuBtn = document.getElementById('mobile-menu-btn');
     this.mobileMenuDropdown = document.getElementById('mobile-menu-dropdown');
     this.mobileMenuPillars = document.getElementById('mobile-menu-pillars');
@@ -113,7 +115,8 @@ class OperationalHubApp {
     this.sessionInfoEl = document.getElementById('setting-session-info');
     this.logoutBtn = document.getElementById('setting-logout-btn');
 
-    // Apply saved theme immediately
+    // Apply saved theme & Liquid Glass optical tokens immediately
+    restoreGlassSettings();
     this.applyTheme(this.settings.theme, false);
 
     // Initialize UI components
@@ -565,6 +568,11 @@ class OperationalHubApp {
       }
     });
 
+    this.assistantSpeechBubble?.addEventListener('click', () => {
+      this._hideLinhNhiGreeting();
+      this.assistantModal?.open();
+    });
+
     // Global keyboard shortcuts (Ctrl+K, 1-6, 0, K, M, Esc)
     document.addEventListener('keydown', (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
@@ -697,6 +705,28 @@ class OperationalHubApp {
     return { active: false, label: 'Cục bộ 0đ' };
   }
 
+  showLinhNhiGreeting() {
+    if (!this.assistantSpeechBubble) return;
+    this._hideLinhNhiGreeting();
+    this.assistantSpeechBubble.classList.remove('hidden', 'is-fading');
+    this.greetingTimer = setTimeout(() => {
+      this.assistantSpeechBubble?.classList.add('is-fading');
+      setTimeout(() => {
+        this.assistantSpeechBubble?.classList.add('hidden');
+        this.assistantSpeechBubble?.classList.remove('is-fading');
+      }, 260);
+    }, 2000);
+  }
+
+  _hideLinhNhiGreeting() {
+    if (this.greetingTimer) {
+      clearTimeout(this.greetingTimer);
+      this.greetingTimer = null;
+    }
+    this.assistantSpeechBubble?.classList.add('hidden');
+    this.assistantSpeechBubble?.classList.remove('is-fading');
+  }
+
   enterAuthenticatedState() {
     this.loginScreen.classList.add('hidden');
     this.headerEl.classList.remove('hidden');
@@ -710,10 +740,12 @@ class OperationalHubApp {
     this.syncSceneModelsVisibility();
     this._updateSyncPill();
     this._configureAutoRefresh();
+    this.showLinhNhiGreeting();
   }
 
   enterLoggedOutState() {
     this._stopAutoRefresh();
+    this._hideLinhNhiGreeting();
     this.voiceController?.setAppActive(false);
     this.dashboard = null;
     this.drawer.close();

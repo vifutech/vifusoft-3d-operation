@@ -27,7 +27,7 @@
     }
   </script>
 
-  <link rel="stylesheet" href="./css/styles.css?v=16" />
+  <link rel="stylesheet" href="./css/styles.css?v=17" />
 </head>
 <body>
   <!-- Fullscreen WebGL 3D Canvas Container -->
@@ -300,7 +300,7 @@
   <div id="drawer-backdrop" class="drawer-backdrop hidden" aria-hidden="true"></div>
   <aside
     id="pillar-drawer"
-    class="pillar-drawer glass-panel hidden"
+    class="pillar-drawer glass-panel glass-strong hidden"
     aria-label="Chi tiết trụ cột"
     aria-hidden="true"
   >
@@ -424,7 +424,7 @@
 
         <div class="login-card-neon-wrap">
         <div class="login-neon-ring" aria-hidden="true"></div>
-        <div class="login-card glass-panel">
+        <div class="login-card glass-panel glass-strong">
           <!-- Animated Sun / Crescent Moon Theme Switch -->
           <div class="login-theme-corner">
             <button
@@ -537,7 +537,7 @@
 
   <!-- ==================== SETTINGS MODAL ==================== -->
   <div id="settings-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title">
-    <div class="modal-card glass-panel modal-md">
+    <div class="modal-card glass-panel glass-strong modal-md">
       <div class="modal-header">
         <h2 id="settings-modal-title" class="modal-title">
           <i data-lucide="settings"></i>
@@ -736,7 +736,7 @@
 
   <!-- ==================== TASK CREATE / EDIT MODAL ==================== -->
   <div id="task-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="task-modal-title">
-    <div class="modal-card glass-panel modal-md">
+    <div class="modal-card glass-panel glass-strong modal-md">
       <div class="modal-header">
         <h2 id="task-modal-title" class="modal-title">
           <i data-lucide="plus-circle"></i>
@@ -879,7 +879,7 @@
 
   <!-- ==================== CUSTOM GLASS CONFIRM MODAL ==================== -->
   <div id="confirm-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="confirm-modal-title">
-    <div class="modal-card glass-panel modal-sm">
+    <div class="modal-card glass-panel glass-strong modal-sm">
       <div class="confirm-head">
         <div class="confirm-icon">
           <i data-lucide="trash-2"></i>
@@ -927,7 +927,7 @@
 
   <!-- ==================== PRODUCT RELEASE MATRIX MODAL ==================== -->
   <div id="matrix-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="matrix-modal-title">
-    <div class="modal-card glass-panel modal-wide">
+    <div class="modal-card glass-panel glass-strong modal-wide">
       <div class="modal-header">
         <h2 id="matrix-modal-title" class="modal-title">
           <i data-lucide="grid-2x2"></i>
@@ -960,8 +960,11 @@
     </div>
   </div>
 
-  <!-- ==================== CIRCULAR NEON AI ASSISTANT ORB (LINH NHI 2X + INTEGRATED MIC) & CHAT STUDIO ==================== -->
+  <!-- ==================== CIRCULAR NEON AI ASSISTANT ORB (LINH NHI 2/3) & CHAT STUDIO ==================== -->
   <div id="assistant-dock" class="assistant-dock hidden">
+    <div id="assistant-speech-bubble" class="assistant-speech-bubble glass-strong hidden" role="status" aria-live="polite">
+      Em là Linh Nhi, gọi em khi cần nhé
+    </div>
     <button id="assistant-fab" type="button" class="assistant-orb-btn" title="Mở trợ lý Linh Nhi (Ctrl+K)" aria-label="Mở trợ lý Linh Nhi">
       <img
         id="assistant-avatar-img"
@@ -983,7 +986,7 @@
   </div>
 
   <div id="assistant-modal" class="modal-overlay assistant-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="assistant-modal-name">
-    <div id="assistant-studio-card" class="modal-card glass-panel assistant-studio-card">
+    <div id="assistant-studio-card" class="modal-card glass-panel glass-strong assistant-studio-card">
       <!-- Desktop Resize Handles (all 4 edges + 4 corners) -->
       <div class="chat-resize-handle is-n" data-resize="n" aria-hidden="true"></div>
       <div class="chat-resize-handle is-s" data-resize="s" aria-hidden="true"></div>
@@ -1083,6 +1086,6 @@
   <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
 
   <!-- Main ES Module Entry -->
-  <script type="module" src="./js/app.js?v=16"></script>
+  <script type="module" src="./js/app.js?v=17"></script>
 </body>
 </html>

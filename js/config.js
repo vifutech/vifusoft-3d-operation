@@ -22,7 +22,37 @@ export const STORAGE_KEYS = {
   CHAT_WIN_RECT: 'vifu_hub_chat_win_rect',
   CHAT_SIDEBAR_W: 'vifu_hub_chat_sidebar_w',
   VERIFIED_MODELS: 'vifu_hub_verified_gemini_models_v16',
+  GLASS_SETTINGS: 'app_glass_settings_v1',
 };
+
+export function applyGlassSettings({ frost = 0.22, shine = 0.86, tint = 'auto', persist = true } = {}) {
+  const root = document.documentElement;
+  const f = Math.max(0, Math.min(1, Number(frost)));
+  const s = Math.max(0, Math.min(1, Number(shine)));
+  const allowed = ['auto', 'crystal', 'ice', 'smoke', 'navy'];
+  const validTint = allowed.includes(tint) ? tint : 'auto';
+
+  root.style.setProperty('--glass-frost', f.toFixed(2));
+  root.style.setProperty('--glass-shine', s.toFixed(2));
+  root.setAttribute('data-glass-tint', validTint);
+
+  if (persist) {
+    try {
+      localStorage.setItem(STORAGE_KEYS.GLASS_SETTINGS, JSON.stringify({ frost: f, shine: s, tint: validTint }));
+    } catch {
+      // ignore storage errors
+    }
+  }
+}
+
+export function restoreGlassSettings() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEYS.GLASS_SETTINGS) || '{}');
+    applyGlassSettings({ ...saved, persist: false });
+  } catch {
+    applyGlassSettings({ persist: false });
+  }
+}
 
 export const DEFAULT_SETTINGS = {
   theme: 'light',
