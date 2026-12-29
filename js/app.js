@@ -2,12 +2,12 @@
  * VIFUSOFT 3D Operational Hub — Main Application Controller
  */
 
-import { ASSISTANT_NAME, PILLARS, PILLAR_MAP, DEFAULT_SETTINGS, STORAGE_KEYS, restoreGlassSettings } from './config.js?v=21';
-import { HubApi } from './api.js?v=21';
-import { OperationalHubScene } from './scene3d.js?v=21';
-import { KanbanView } from './kanban.js?v=21';
-import { AssistantModal } from './assistant.js?v=21';
-import { VoiceController } from './voice.js?v=21';
+import { ASSISTANT_NAME, PILLARS, PILLAR_MAP, DEFAULT_SETTINGS, STORAGE_KEYS, restoreGlassSettings } from './config.js?v=22';
+import { HubApi } from './api.js?v=22';
+import { OperationalHubScene } from './scene3d.js?v=22';
+import { KanbanView } from './kanban.js?v=22';
+import { AssistantModal } from './assistant.js?v=22';
+import { VoiceController } from './voice.js?v=22';
 import {
   AlertsPopover,
   BadgeOverlay,
@@ -20,7 +20,7 @@ import {
   setButtonLoading,
   showToast,
   updateOverviewHud,
-} from './ui.js?v=21';
+} from './ui.js?v=22';
 
 function loadSettings() {
   const rawInterval = Number(localStorage.getItem(STORAGE_KEYS.REFRESH_INTERVAL) || DEFAULT_SETTINGS.refreshInterval);

@@ -98,6 +98,77 @@ function buildUserParts(message, attachments = []) {
   return [{ text: textChunks.join('\n\n') }, ...inlineParts];
 }
 
+export function formatTaskResultForSheet(rawText) {
+  const lines = String(rawText || '').replace(/\r\n/g, '\n').split('\n');
+  const out = [];
+  const sepRe = /^\s*\|?(\s*:?-{2,}:?\s*\|)+\s*:?-{2,}:?\s*\|?\s*$/;
+  const stripInline = (s) =>
+    String(s || '')
+      .replace(/\*\*([^*]+)\*\*/g, '$1')
+      .replace(/__([^_]+)__/g, '$1')
+      .replace(/~~([^~]+)~~/g, '$1')
+      .trim();
+  const parseCells = (line) =>
+    line
+      .trim()
+      .replace(/^\|/, '')
+      .replace(/\|$/, '')
+      .split('|')
+      .map(stripInline);
+
+  for (let i = 0; i < lines.length; i++) {
+    const cur = lines[i];
+    const next = lines[i + 1];
+    if (cur && cur.includes('|') && next !== undefined && sepRe.test(next)) {
+      const headers = parseCells(cur);
+      i += 2;
+      let rowNum = 1;
+      while (i < lines.length && lines[i].includes('|') && lines[i].trim()) {
+        const vals = parseCells(lines[i]);
+        if (headers.length >= 3 && vals.length === headers.length) {
+          out.push(`${rowNum}.`);
+          headers.forEach((h, idx) => {
+            if (vals[idx]) out.push(`   - ${h}: ${vals[idx]}`);
+          });
+        } else {
+          const joined = vals
+            .map((v, idx) => (headers[idx] && vals.length > 2 ? `${headers[idx]}: ${v}` : v))
+            .filter(Boolean)
+            .join(' — ');
+          if (joined) out.push(`• ${joined}`);
+        }
+        rowNum++;
+        i++;
+      }
+      i--;
+      out.push('');
+      continue;
+    }
+
+    let line = cur;
+    if (/^\s*```vifu-action/i.test(line)) {
+      while (i < lines.length && !/^\s*```\s*$/.test(lines[i + 1] || '')) i++;
+      i++;
+      continue;
+    }
+    if (/^\s*#{1,6}\s+/.test(line)) {
+      line = line.replace(/^\s*#{1,6}\s+/, '').trim();
+    } else if (/^\s*[-*]\s+/.test(line)) {
+      line = line.replace(/^\s*[-*]\s+/, '• ');
+    }
+    line = line
+      .replace(/\*\*([^*]+)\*\*/g, '$1')
+      .replace(/__([^_]+)__/g, '$1')
+      .replace(/~~([^~]+)~~/g, '$1');
+    out.push(line);
+  }
+
+  return out
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
 export class HubApi {
   constructor({ onUnauthorized } = {}) {
     this.onUnauthorized = onUnauthorized || (() => {});
@@ -603,26 +674,31 @@ export class HubApi {
       .replace(/^\[(AI:\s*(Antigravity|Gemini))\]\s*/i, '')
       .trim();
     const prompt = [
-      'Anh giao cho em (Linh Nhi) tự động thực hiện trọn vẹn công việc dưới đây trên VIFUSOFT Operational Hub:',
+      'Anh giao cho em (Linh Nhi) tự động thực hiện trọn vẹn công việc dưới đây để lưu thẳng vào cột Kết quả AI trên Google Sheet:',
       `- Tiêu đề công việc: ${task.title}`,
       `- Phòng ban: ${pillar.name}`,
       task.dueDate ? `- Hạn hoàn thành: ${task.dueDate}` : '',
       `- Yêu cầu chi tiết: ${cleanNote || 'Thực hiện phân tích và đề xuất đầy đủ dựa trên tiêu đề công việc.'}`,
       '',
-      'YÊU CẦU ĐẦU RA:',
-      '- Thực hiện đầy đủ, chi tiết toàn văn nội dung kết quả (bài nghiên cứu, bản dịch, nội dung, kịch bản hoặc kế hoạch hoàn chỉnh) để lưu thẳng vào hồ sơ công việc.',
-      '- KHÔNG tóm tắt qua loa, KHÔNG sinh khối ```vifu-action.',
-      '- Trình bày bằng Markdown rõ ràng, có cấu trúc để anh đọc trực tiếp trên web.',
+      'QUY TẮC ĐỊNH DẠNG KẾT QUẢ (CHỈ ÁP DỤNG KHI LƯU VÀO GOOGLE SHEET):',
+      '- Thực hiện đầy đủ, chi tiết toàn văn nội dung (nghiên cứu, dịch thuật, bài viết, kịch bản hoặc kế hoạch hoàn chỉnh), KHÔNG tóm tắt qua loa.',
+      '- KHÔNG kẻ bảng Markdown (|---|---|), KHÔNG dùng khối ```chart, ```svg, ```file hay ```vifu-action trong phần kết quả này.',
+      '- Hạn chế ký hiệu rối mắt (###, **, *). Dùng CHỮ IN HOA hoặc số thứ tự (1., 2., 3.) làm tiêu đề và dấu • hoặc - để gạch đầu dòng sạch sẽ.',
+      '- Nếu là dịch thuật, đối chiếu song ngữ hoặc so sánh nhiều cột: trình bày theo từng câu/đoạn xuống dòng rõ ràng (ví dụ: Câu 1 -> Tiếng gốc -> Phiên âm -> Dịch nghĩa) để mở trong Google Sheet đọc dễ như văn bản thường.',
     ]
       .filter(Boolean)
       .join('\n');
 
-    return this.askAssistant(prompt, {
+    const res = await this.askAssistant(prompt, {
       model: model || GEMINI_MODELS[0].id,
       fallbackModels: fallbackModels || GEMINI_MODELS.map((m) => m.id),
       history: [],
       dashboardSnapshot,
     });
+    if (res && res.ok && res.reply) {
+      res.reply = formatTaskResultForSheet(res.reply);
+    }
+    return res;
   }
 
   async createAiJob(jobInput) {
