@@ -75,9 +75,9 @@ export const GEMINI_MODELS = [
 ];
 
 export const AI_ASSIGNEE_LABELS = {
-  none: 'Tự làm',
-  antigravity: 'Antigravity',
-  gemini: 'Linh Nhi (Gemini)',
+  none: 'None',
+  antigravity: 'Gravity',
+  gemini: 'Linh Nhi',
 };
 
 export const AI_JOB_TYPES = {
