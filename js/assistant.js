@@ -973,6 +973,50 @@ export class AssistantModal {
     return this.overlay && !this.overlay.classList.contains('hidden');
   }
 
+  openWithTaskContext(task) {
+    if (!task) return;
+    let conv = this.conversations.find((c) => c.taskId && c.taskId === task.id);
+    const pillarName = PILLAR_MAP[task.pillarId]?.name || task.pillarId || '';
+    const cleanNote = String(task.note || '')
+      .replace(/^\[(AI:\s*(Antigravity|Gemini))\]\s*/i, '')
+      .trim();
+    const userIntro = [
+      `Công việc: **${task.title}**`,
+      pillarName ? `Phòng ban: ${pillarName}` : '',
+      task.dueDate ? `Hạn hoàn thành: ${formatDateVN(task.dueDate)}` : '',
+      cleanNote ? `Yêu cầu chi tiết: ${cleanNote}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n');
+
+    if (!conv) {
+      const cleanTitle = `[Việc] ${String(task.title || 'Công việc').trim()}`;
+      conv = this._createFreshConversation(cleanTitle.slice(0, 64));
+      conv.taskId = task.id;
+      conv.messages.push({
+        id: makeId('msg'),
+        role: 'user',
+        text: userIntro,
+        ts: Date.now() - 1000,
+      });
+      if (task.aiResult && !String(task.aiResult).startsWith('[Lỗi tự động xử lý]')) {
+        conv.messages.push({
+          id: makeId('msg'),
+          role: 'bot',
+          text: String(task.aiResult),
+          ts: Date.now(),
+        });
+      }
+      conv.updatedAt = Date.now();
+      this.conversations.unshift(conv);
+    }
+    this.activeConvId = conv.id;
+    this.renamingConvId = null;
+    this._saveConversations();
+    this.open('');
+    this._scrollBottom();
+  }
+
   open(initialPrompt = '', opts = {}) {
     if (!this.overlay) return;
     this.syncEngineBadge();

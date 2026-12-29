@@ -184,6 +184,7 @@ function setupSpreadsheet() {
     'Hạn hoàn thành',
     'Ghi chú',
     'Cập nhật lúc',
+    'Kết quả AI',
   ]);
 
   // 3. Sheet Sản phẩm & Truyền thông
@@ -691,7 +692,7 @@ function updateAiJob_(jobId, patch) {
 function readTasks_(ss, tz) {
   const sh = ss.getSheetByName(SHEETS.TASKS);
   if (!sh || sh.getLastRow() <= 1) return [];
-  const rows = sh.getRange(2, 1, sh.getLastRow() - 1, 8).getValues();
+  const rows = sh.getRange(2, 1, sh.getLastRow() - 1, 9).getValues();
   return rows
     .filter((r) => r[0] || r[2])
     .map((r) => {
@@ -720,8 +721,28 @@ function readTasks_(ss, tz) {
         dueDate: dueStr,
         note: noteStr,
         aiAssignee: aiAssignee,
+        aiResult: String(r[8] || ''),
       };
     });
+}
+
+function ensureTasksResultHeader_(sh) {
+  if (!sh.getRange(1, 9).getValue()) {
+    sh.getRange(1, 9).setValue('Kết quả AI');
+  }
+}
+
+function syncAiTagInNote_(noteText, aiAssignee) {
+  let clean = String(noteText || '')
+    .replace(/^\[(AI:\s*(Antigravity|Gemini))\]\s*/i, '')
+    .trim();
+  if (aiAssignee === 'antigravity') {
+    return ('[AI: Antigravity] ' + clean).trim();
+  }
+  if (aiAssignee === 'gemini') {
+    return ('[AI: Gemini] ' + clean).trim();
+  }
+  return clean;
 }
 
 function createTask_(input) {
@@ -733,27 +754,42 @@ function createTask_(input) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const sh = ss.getSheetByName(SHEETS.TASKS);
   if (!sh) return { ok: false, message: 'Chưa có sheet Công việc. Hãy chạy setupSpreadsheet().' };
+  ensureTasksResultHeader_(sh);
 
   const id = 'TK-' + Math.floor(1000 + Math.random() * 8999);
   const nowIso = new Date().toISOString();
-  let note = String(input.note || '').trim();
   const aiAssignee = String(input.aiAssignee || 'none').trim();
-  if (aiAssignee === 'antigravity' && note.indexOf('[AI: Antigravity]') === -1) {
-    note = ('[AI: Antigravity] ' + note).trim();
-  } else if (aiAssignee === 'gemini' && note.indexOf('[AI: Gemini]') === -1) {
-    note = ('[AI: Gemini] ' + note).trim();
-  }
+  const note = syncAiTagInNote_(input.note || '', aiAssignee);
+  const status = String(input.status || 'todo');
+  const priority = String(input.priority || 'medium');
+  const dueDate = String(input.dueDate || '');
+  const aiResult = String(input.aiResult || '');
   sh.appendRow([
     id,
     pillarId,
     title,
-    String(input.status || 'todo'),
-    String(input.priority || 'medium'),
-    String(input.dueDate || ''),
+    status,
+    priority,
+    dueDate,
     note,
     nowIso,
+    aiResult,
   ]);
-  return { ok: true, id: id };
+  return {
+    ok: true,
+    id: id,
+    task: {
+      id: id,
+      pillarId: pillarId,
+      title: title,
+      status: status,
+      priority: priority,
+      dueDate: dueDate,
+      note: note,
+      aiAssignee: aiAssignee,
+      aiResult: aiResult,
+    },
+  };
 }
 
 function updateTask_(taskId, patch) {
@@ -761,14 +797,19 @@ function updateTask_(taskId, patch) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const sh = ss.getSheetByName(SHEETS.TASKS);
   if (!sh || sh.getLastRow() <= 1) return { ok: false, message: 'Không tìm thấy tác vụ.' };
+  ensureTasksResultHeader_(sh);
 
   const ids = sh.getRange(2, 1, sh.getLastRow() - 1, 1).getValues();
   const rowOffset = ids.findIndex((r) => String(r[0]) === String(taskId));
   if (rowOffset === -1) return { ok: false, message: 'Không tìm thấy mã tác vụ: ' + taskId };
 
   const rowIdx = rowOffset + 2;
-  const current = sh.getRange(rowIdx, 1, 1, 8).getValues()[0];
-  sh.getRange(rowIdx, 1, 1, 8).setValues([
+  const current = sh.getRange(rowIdx, 1, 1, 9).getValues()[0];
+  let nextNote = patch.note !== undefined ? String(patch.note).trim() : String(current[6] || '');
+  if (patch.aiAssignee !== undefined) {
+    nextNote = syncAiTagInNote_(nextNote, String(patch.aiAssignee || 'none').trim());
+  }
+  sh.getRange(rowIdx, 1, 1, 9).setValues([
     [
       current[0],
       patch.pillarId !== undefined ? String(patch.pillarId) : current[1],
@@ -776,8 +817,9 @@ function updateTask_(taskId, patch) {
       patch.status !== undefined ? String(patch.status) : current[3],
       patch.priority !== undefined ? String(patch.priority) : current[4],
       patch.dueDate !== undefined ? String(patch.dueDate) : current[5],
-      patch.note !== undefined ? String(patch.note).trim() : current[6],
+      nextNote,
       new Date().toISOString(),
+      patch.aiResult !== undefined ? String(patch.aiResult) : String(current[8] || ''),
     ],
   ]);
   return { ok: true, id: taskId };

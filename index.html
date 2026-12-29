@@ -27,7 +27,7 @@
     }
   </script>
 
-  <link rel="stylesheet" href="./css/styles.css?v=17" />
+  <link rel="stylesheet" href="./css/styles.css?v=18" />
 </head>
 <body>
   <!-- Fullscreen WebGL 3D Canvas Container -->
@@ -843,7 +843,7 @@
             <select id="task-form-ai-assignee">
               <option value="none">Không gắn AI (Tự làm)</option>
               <option value="antigravity">Antigravity (Tự đẩy vào hàng đợi AI_Jobs)</option>
-              <option value="gemini">Gemini (Linh Nhi — hỗ trợ lập kế hoạch)</option>
+              <option value="gemini">Gemini (Linh Nhi — tự động phân tích &amp; hoàn thành)</option>
             </select>
             <i data-lucide="chevron-down" class="select-caret"></i>
           </div>
@@ -899,6 +899,51 @@
         <button type="button" id="confirm-accept-btn" class="btn btn-danger-solid">
           <i data-lucide="trash-2"></i>
           <span>Xác nhận xóa</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== AI TASK RESULT VIEWER MODAL ==================== -->
+  <div id="ai-result-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="ai-result-title">
+    <div class="modal-card glass-panel glass-strong modal-lg ai-result-card">
+      <div class="modal-header">
+        <div class="ai-result-head-wrap">
+          <div id="ai-result-meta" class="ai-result-meta"></div>
+          <h2 id="ai-result-title" class="modal-title">Kết quả thực hiện</h2>
+        </div>
+        <button id="ai-result-close-btn" type="button" class="icon-btn glass-btn" aria-label="Đóng">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+
+      <div class="modal-body ai-result-modal-body">
+        <div id="ai-result-request" class="ai-result-request glass-subcard hidden"></div>
+        <div id="ai-result-body" class="ai-result-body glass-subcard"></div>
+      </div>
+
+      <div class="modal-footer ai-result-footer">
+        <div class="ai-result-footer-left">
+          <button type="button" id="ai-result-retry-btn" class="btn btn-glass btn-sm hidden">
+            <i data-lucide="rotate-cw"></i>
+            <span>Chạy lại Linh Nhi</span>
+          </button>
+          <button type="button" id="ai-result-copy-btn" class="btn btn-glass btn-sm">
+            <i data-lucide="copy"></i>
+            <span>Sao chép</span>
+          </button>
+          <button type="button" id="ai-result-download-btn" class="btn btn-glass btn-sm">
+            <i data-lucide="download"></i>
+            <span>Tải .md</span>
+          </button>
+          <button type="button" id="ai-result-edit-btn" class="btn btn-glass btn-sm">
+            <i data-lucide="pencil"></i>
+            <span>Sửa việc</span>
+          </button>
+        </div>
+        <button type="button" id="ai-result-chat-btn" class="btn btn-primary btn-sm">
+          <i data-lucide="message-circle"></i>
+          <span>Trao đổi thêm với Linh Nhi</span>
         </button>
       </div>
     </div>
@@ -1086,6 +1131,6 @@
   <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
 
   <!-- Main ES Module Entry -->
-  <script type="module" src="./js/app.js?v=17"></script>
+  <script type="module" src="./js/app.js?v=18"></script>
 </body>
 </html>

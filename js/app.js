@@ -2,12 +2,12 @@
  * VIFUSOFT 3D Operational Hub — Main Application Controller
  */
 
-import { ASSISTANT_NAME, PILLARS, DEFAULT_SETTINGS, STORAGE_KEYS, restoreGlassSettings } from './config.js?v=17';
-import { HubApi } from './api.js?v=17';
-import { OperationalHubScene } from './scene3d.js?v=17';
-import { KanbanView } from './kanban.js?v=17';
-import { AssistantModal } from './assistant.js?v=17';
-import { VoiceController } from './voice.js?v=17';
+import { ASSISTANT_NAME, PILLARS, PILLAR_MAP, DEFAULT_SETTINGS, STORAGE_KEYS, restoreGlassSettings } from './config.js?v=18';
+import { HubApi } from './api.js?v=18';
+import { OperationalHubScene } from './scene3d.js?v=18';
+import { KanbanView } from './kanban.js?v=18';
+import { AssistantModal } from './assistant.js?v=18';
+import { VoiceController } from './voice.js?v=18';
 import {
   AlertsPopover,
   BadgeOverlay,
@@ -15,11 +15,12 @@ import {
   MatrixModal,
   PillarDrawer,
   TaskModal,
+  TaskResultModal,
   refreshIcons,
   setButtonLoading,
   showToast,
   updateOverviewHud,
-} from './ui.js?v=17';
+} from './ui.js?v=18';
 
 function loadSettings() {
   const rawInterval = Number(localStorage.getItem(STORAGE_KEYS.REFRESH_INTERVAL) || DEFAULT_SETTINGS.refreshInterval);
@@ -82,6 +83,7 @@ class OperationalHubApp {
     this.assistantFab = document.getElementById('assistant-fab');
     this.assistantSpeechBubble = document.getElementById('assistant-speech-bubble');
     this.greetingTimer = null;
+    this.runningGeminiTaskIds = new Set();
     this.mobileMenuBtn = document.getElementById('mobile-menu-btn');
     this.mobileMenuDropdown = document.getElementById('mobile-menu-dropdown');
     this.mobileMenuPillars = document.getElementById('mobile-menu-pillars');
@@ -142,6 +144,8 @@ class OperationalHubApp {
       onEditTask: (taskId) => this.handleOpenEditTask(taskId),
       onDeleteTask: (taskId) => this.handleDeleteTask(taskId),
       onAskGeminiTask: (task) => this.openAssistantForTask(task),
+      onViewTaskResult: (task) => this.openTaskResultModal(task),
+      isTaskRunning: (taskId) => this.runningGeminiTaskIds.has(taskId),
     });
 
     this.kanban = new KanbanView({
@@ -150,10 +154,19 @@ class OperationalHubApp {
       onDeleteTask: (taskId) => this.handleDeleteTask(taskId),
       onAddTask: (pillarId, status = 'todo') => this.taskModal.openCreate(pillarId, status),
       onAskGeminiTask: (task) => this.openAssistantForTask(task),
+      onViewTaskResult: (task) => this.openTaskResultModal(task),
+      isTaskRunning: (taskId) => this.runningGeminiTaskIds.has(taskId),
       refreshIcons,
     });
 
     this.confirmModal = new ConfirmModal({
+      onVisibilityChange: () => this.syncSceneModelsVisibility(),
+    });
+    this.resultModal = new TaskResultModal({
+      onChatFurther: (task) => this.openAssistantForTask(task),
+      onEditTask: (taskId) => this.handleOpenEditTask(taskId),
+      onRetryGeminiTask: (task) => this._runLinhNhiForTask(task),
+      isTaskRunning: (taskId) => this.runningGeminiTaskIds.has(taskId),
       onVisibilityChange: () => this.syncSceneModelsVisibility(),
     });
     this.taskModal = new TaskModal({
@@ -587,6 +600,8 @@ class OperationalHubApp {
         if (!document.getElementById('confirm-modal').classList.contains('hidden')) return;
         if (this.assistantModal.isOpen()) {
           this.assistantModal.close();
+        } else if (this.resultModal?.isOpen()) {
+          this.resultModal.close();
         } else if (this.matrixModal.isOpen()) {
           this.matrixModal.close();
         } else if (this.alertsPopover.isOpen()) {
@@ -678,6 +693,7 @@ class OperationalHubApp {
       !this.settingsModal.classList.contains('hidden') ||
       !document.getElementById('task-modal').classList.contains('hidden') ||
       !document.getElementById('confirm-modal').classList.contains('hidden') ||
+      this.resultModal?.isOpen() ||
       this.matrixModal?.isOpen() ||
       this.assistantModal?.isOpen();
     const show3DModels = Boolean(this.dashboard) && this.activeView === '3d' && !hasOverlay;
@@ -959,33 +975,120 @@ class OperationalHubApp {
 
   openAssistantForTask(task) {
     if (!task) return;
-    this.assistantModal.open(`Hãy hỗ trợ lập kế hoạch thực hiện công việc: "${task.title}"`);
+    this.assistantModal.openWithTaskContext(task);
+  }
+
+  openTaskResultModal(task) {
+    if (!task) return;
+    this.resultModal?.open(task);
+  }
+
+  async _runLinhNhiForTask(task) {
+    if (!task || !task.id || this.runningGeminiTaskIds.has(task.id)) return;
+    this.runningGeminiTaskIds.add(task.id);
+    if (task.status !== 'in_progress') {
+      task.status = 'in_progress';
+      try {
+        await this.api.updateTask(task.id, { status: 'in_progress' });
+      } catch {
+        // ignore status pre-update error
+      }
+    }
+    this.renderAll();
+    this.resultModal?.refreshIfTask(task);
+
+    try {
+      const model = this.assistantModal?.getGeminiModel?.() || this.settings.geminiModel;
+      const fallbackModels = this.assistantModal?.models?.map((m) => m.id);
+      const res = await this.api.executeGeminiTask(task, {
+        model,
+        fallbackModels,
+        dashboardSnapshot: this.dashboard,
+      });
+      if (!res || !res.ok || !res.reply) {
+        throw new Error(res?.message || 'Chưa cấu hình GEMINI_API_KEY hoặc model tạm thời không phản hồi.');
+      }
+
+      await this.api.updateTask(task.id, { status: 'done', aiResult: res.reply });
+      this.dashboard = await this.api.getDashboard();
+      const updated = (this.dashboard?.tasks || []).find((t) => t.id === task.id);
+      if (updated) {
+        this.resultModal?.refreshIfTask(updated);
+      }
+      this.logActivity(`${ASSISTANT_NAME} hoàn thành việc: ${task.title}`);
+    } catch (err) {
+      const errNote = `[Lỗi tự động xử lý] ${err.message || err}`;
+      try {
+        await this.api.updateTask(task.id, { status: 'in_progress', aiResult: errNote });
+        this.dashboard = await this.api.getDashboard();
+        const updated = (this.dashboard?.tasks || []).find((t) => t.id === task.id);
+        if (updated) {
+          this.resultModal?.refreshIfTask(updated);
+        }
+      } catch {
+        // ignore
+      }
+      this.logActivity(`${ASSISTANT_NAME} gặp lỗi khi xử lý "${task.title}": ${err.message || err}`);
+    } finally {
+      this.runningGeminiTaskIds.delete(task.id);
+      this.renderAll();
+      const latest = (this.dashboard?.tasks || []).find((t) => t.id === task.id);
+      if (latest) this.resultModal?.refreshIfTask(latest);
+    }
   }
 
   async handleSaveTask(editId, payload) {
+    let taskToAutoRun = null;
+
     if (editId) {
-      await this.api.updateTask(editId, payload);
+      const existing = (this.dashboard?.tasks || []).find((t) => t.id === editId);
+      const shouldAutoRun =
+        payload.aiAssignee === 'gemini' &&
+        payload.status !== 'done' &&
+        (!existing?.aiResult || String(existing.aiResult).startsWith('[Lỗi tự động xử lý]')) &&
+        existing?.aiAssignee !== 'gemini';
+      const updatePayload = shouldAutoRun ? { ...payload, status: 'in_progress' } : payload;
+      await this.api.updateTask(editId, updatePayload);
       this.logActivity(`Cập nhật việc ${editId}: ${payload.title}`);
-      showToast('Đã cập nhật công việc.', 'success');
+      if (!shouldAutoRun) {
+        showToast('Đã cập nhật công việc.', 'success');
+      }
+      this.dashboard = await this.api.getDashboard();
+      if (shouldAutoRun) {
+        taskToAutoRun = (this.dashboard?.tasks || []).find((t) => t.id === editId);
+      }
     } else {
-      await this.api.createTask(payload);
+      const isGeminiTask = payload.aiAssignee === 'gemini';
+      const createPayload = isGeminiTask ? { ...payload, status: 'in_progress' } : payload;
+      const createdRes = await this.api.createTask(createPayload);
       this.logActivity(`Thêm việc mới: ${payload.title}`);
+
+      this.dashboard = await this.api.getDashboard();
+      const createdId = createdRes?.id || createdRes?.task?.id;
+      const createdTask =
+        (createdId && (this.dashboard?.tasks || []).find((t) => t.id === createdId)) ||
+        (this.dashboard?.tasks || []).find((t) => t.title === payload.title && t.pillarId === payload.pillarId);
+
       if (payload.aiAssignee === 'antigravity') {
+        const pillarShort = PILLAR_MAP[payload.pillarId]?.shortName || 'VIFUSOFT';
         await this.api.createAiJob({
           jobType: 'custom_ai',
-          targetApp: 'VIFUSOFT',
-          title: payload.title,
+          targetApp: pillarShort,
+          title: createdTask?.id ? `[${createdTask.id}] ${payload.title}` : payload.title,
         });
         this.logActivity(`Tự đẩy job sang AI_Jobs (Antigravity): ${payload.title}`);
         showToast('Đã thêm việc & tự đẩy sang hàng đợi Antigravity (AI_Jobs).', 'success');
-      } else if (payload.aiAssignee === 'gemini') {
-        showToast(`Đã thêm việc & gắn ${ASSISTANT_NAME} (Gemini) hỗ trợ.`, 'success');
+      } else if (isGeminiTask) {
+        taskToAutoRun = createdTask || createdRes?.task || null;
       } else {
         showToast('Đã thêm việc mới.', 'success');
       }
     }
-    this.dashboard = await this.api.getDashboard();
+
     this.renderAll();
+    if (taskToAutoRun) {
+      void this._runLinhNhiForTask(taskToAutoRun);
+    }
   }
 
   async handleQuickStatusChange(taskId, newStatus) {

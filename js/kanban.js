@@ -41,12 +41,14 @@ function formatShortDate(iso) {
 }
 
 export class KanbanView {
-  constructor({ onStatusChange, onEditTask, onDeleteTask, onAddTask, onAskGeminiTask, refreshIcons }) {
+  constructor({ onStatusChange, onEditTask, onDeleteTask, onAddTask, onAskGeminiTask, onViewTaskResult, isTaskRunning, refreshIcons }) {
     this.onStatusChange = onStatusChange;
     this.onEditTask = onEditTask;
     this.onDeleteTask = onDeleteTask;
     this.onAddTask = onAddTask;
     this.onAskGeminiTask = onAskGeminiTask || (() => {});
+    this.onViewTaskResult = onViewTaskResult || this.onAskGeminiTask;
+    this.isTaskRunning = isTaskRunning || (() => false);
     this.refreshIcons = refreshIcons || (() => {});
 
     this.columnsEl = document.getElementById('kanban-columns');
@@ -182,7 +184,20 @@ export class KanbanView {
             task.aiAssignee && task.aiAssignee !== 'none'
               ? `<button type="button" class="ai-assignee-badge is-${escapeHtml(task.aiAssignee)}" data-action="ai" data-task-id="${escapeHtml(task.id)}" title="${escapeHtml(AI_ASSIGNEE_LABELS[task.aiAssignee] || task.aiAssignee)}">
                    <i data-lucide="${task.aiAssignee === 'gemini' ? 'sparkles' : 'cpu'}"></i>
-                   <span>${escapeHtml(task.aiAssignee === 'gemini' ? 'Gemini' : 'AGY')}</span>
+                   <span>${escapeHtml(task.aiAssignee === 'gemini' ? 'Linh Nhi' : 'AGY')}</span>
+                 </button>`
+              : ''
+          }
+          ${
+            this.isTaskRunning(task.id)
+              ? `<button type="button" class="ai-result-chip is-running" data-action="view-result" data-task-id="${escapeHtml(task.id)}" title="Linh Nhi đang phân tích và thực hiện">
+                   <i data-lucide="loader-2" class="spin"></i>
+                   <span>Đang làm…</span>
+                 </button>`
+              : task.aiResult
+              ? `<button type="button" class="ai-result-chip ${String(task.aiResult).startsWith('[Lỗi tự động xử lý]') ? 'is-error' : 'is-ready'}" data-action="view-result" data-task-id="${escapeHtml(task.id)}" title="Xem kết quả AI">
+                   <i data-lucide="${String(task.aiResult).startsWith('[Lỗi tự động xử lý]') ? 'alert-triangle' : 'file-text'}"></i>
+                   <span>${String(task.aiResult).startsWith('[Lỗi tự động xử lý]') ? 'Lỗi AI' : 'Xem KQ'}</span>
                  </button>`
               : ''
           }
@@ -215,7 +230,12 @@ export class KanbanView {
       });
       card.addEventListener('click', (e) => {
         if (e.target.closest('button')) return;
-        this.onEditTask(card.dataset.taskId);
+        const task = this.tasks.find((t) => t.id === card.dataset.taskId);
+        if (task && (task.aiResult || this.isTaskRunning(task.id))) {
+          this.onViewTaskResult(task);
+        } else {
+          this.onEditTask(card.dataset.taskId);
+        }
       });
     });
 
@@ -262,7 +282,18 @@ export class KanbanView {
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
         const task = this.tasks.find((t) => t.id === btn.dataset.taskId);
-        if (task) this.onAskGeminiTask(task);
+        if (task) {
+          if (task.aiResult || this.isTaskRunning(task.id)) this.onViewTaskResult(task);
+          else this.onAskGeminiTask(task);
+        }
+      });
+    });
+
+    this.columnsEl.querySelectorAll('[data-action="view-result"]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const task = this.tasks.find((t) => t.id === btn.dataset.taskId);
+        if (task) this.onViewTaskResult(task);
       });
     });
   }

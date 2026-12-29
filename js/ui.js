@@ -15,6 +15,7 @@ import {
   formatNumber,
   isTaskOverdue,
 } from './config.js';
+import { downloadBlob, renderRichBotContent } from './chatRenderer.js';
 
 export function escapeHtml(str) {
   return String(str ?? '')
@@ -370,13 +371,15 @@ export function updateOverviewHud(dashboardOrTasks = [], theme = 'light', onFocu
  * Right Glass Detail Drawer with specialized metrics for each of the 6 VIFUSOFT pillars
  */
 export class PillarDrawer {
-  constructor({ onClose, onAddTask, onStatusChange, onEditTask, onDeleteTask, onAskGeminiTask }) {
+  constructor({ onClose, onAddTask, onStatusChange, onEditTask, onDeleteTask, onAskGeminiTask, onViewTaskResult, isTaskRunning }) {
     this.onClose = onClose;
     this.onAddTask = onAddTask;
     this.onStatusChange = onStatusChange;
     this.onEditTask = onEditTask;
     this.onDeleteTask = onDeleteTask;
     this.onAskGeminiTask = onAskGeminiTask || (() => {});
+    this.onViewTaskResult = onViewTaskResult || this.onAskGeminiTask;
+    this.isTaskRunning = isTaskRunning || (() => false);
 
     this.drawerEl = document.getElementById('pillar-drawer');
     this.backdropEl = document.getElementById('drawer-backdrop');
@@ -701,9 +704,22 @@ export class PillarDrawer {
                 }
                 ${
                   t.aiAssignee && t.aiAssignee !== 'none'
-                    ? `<button type="button" class="ai-assignee-badge is-${escapeHtml(t.aiAssignee)}" data-drawer-ai="${escapeHtml(t.id)}" title="${t.aiAssignee === 'gemini' ? 'Mở Gemini hỗ trợ việc này' : 'Đã gắn Antigravity AI_Jobs'}">
+                    ? `<button type="button" class="ai-assignee-badge is-${escapeHtml(t.aiAssignee)}" data-drawer-ai="${escapeHtml(t.id)}" title="${t.aiAssignee === 'gemini' ? 'Mở Linh Nhi hỗ trợ việc này' : 'Đã gắn Antigravity AI_Jobs'}">
                          <i data-lucide="${t.aiAssignee === 'gemini' ? 'sparkles' : 'cpu'}"></i>
                          <span>${escapeHtml(AI_ASSIGNEE_LABELS[t.aiAssignee] || t.aiAssignee)}</span>
+                       </button>`
+                    : ''
+                }
+                ${
+                  this.isTaskRunning(t.id)
+                    ? `<button type="button" class="ai-result-chip is-running" data-drawer-result="${escapeHtml(t.id)}" title="Linh Nhi đang phân tích và thực hiện">
+                         <i data-lucide="loader-2" class="spin"></i>
+                         <span>Linh Nhi đang làm…</span>
+                       </button>`
+                    : t.aiResult
+                    ? `<button type="button" class="ai-result-chip ${String(t.aiResult).startsWith('[Lỗi tự động xử lý]') ? 'is-error' : 'is-ready'}" data-drawer-result="${escapeHtml(t.id)}" title="Xem chi tiết kết quả">
+                         <i data-lucide="${String(t.aiResult).startsWith('[Lỗi tự động xử lý]') ? 'alert-triangle' : 'file-text'}"></i>
+                         <span>${String(t.aiResult).startsWith('[Lỗi tự động xử lý]') ? 'Lỗi AI — Xem' : 'Xem kết quả'}</span>
                        </button>`
                     : ''
                 }
@@ -733,7 +749,16 @@ export class PillarDrawer {
     this.taskListEl.querySelectorAll('[data-drawer-ai]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const task = (this.currentData?.tasks || []).find((x) => x.id === btn.dataset.drawerAi);
-        if (task) this.onAskGeminiTask(task);
+        if (task) {
+          if (task.aiResult || this.isTaskRunning(task.id)) this.onViewTaskResult(task);
+          else this.onAskGeminiTask(task);
+        }
+      });
+    });
+    this.taskListEl.querySelectorAll('[data-drawer-result]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const task = (this.currentData?.tasks || []).find((x) => x.id === btn.dataset.drawerResult);
+        if (task) this.onViewTaskResult(task);
       });
     });
     this.taskListEl.querySelectorAll('[data-drawer-edit]').forEach((btn) => {
@@ -1358,5 +1383,165 @@ export class MatrixModal {
       });
     });
     refreshIcons(this.tbody);
+  }
+}
+
+/**
+ * AI Task Result Viewer Modal (Displays full KetQua_AI markdown & connects straight to Linh Nhi chat)
+ */
+export class TaskResultModal {
+  constructor({ onChatFurther, onEditTask, onRetryGeminiTask, isTaskRunning, onVisibilityChange } = {}) {
+    this.onChatFurther = onChatFurther || (() => {});
+    this.onEditTask = onEditTask || (() => {});
+    this.onRetryGeminiTask = onRetryGeminiTask || (() => {});
+    this.isTaskRunning = isTaskRunning || (() => false);
+    this.onVisibilityChange = onVisibilityChange || (() => {});
+
+    this.overlay = document.getElementById('ai-result-modal');
+    this.metaEl = document.getElementById('ai-result-meta');
+    this.titleEl = document.getElementById('ai-result-title');
+    this.requestEl = document.getElementById('ai-result-request');
+    this.bodyEl = document.getElementById('ai-result-body');
+    this.closeBtn = document.getElementById('ai-result-close-btn');
+    this.retryBtn = document.getElementById('ai-result-retry-btn');
+    this.copyBtn = document.getElementById('ai-result-copy-btn');
+    this.downloadBtn = document.getElementById('ai-result-download-btn');
+    this.editBtn = document.getElementById('ai-result-edit-btn');
+    this.chatBtn = document.getElementById('ai-result-chat-btn');
+    this.currentTask = null;
+
+    this.closeBtn?.addEventListener('click', () => this.close());
+    this.overlay?.addEventListener('click', (e) => {
+      if (e.target === this.overlay) this.close();
+    });
+    this.copyBtn?.addEventListener('click', async () => {
+      const txt = String(this.currentTask?.aiResult || '').trim();
+      if (!txt) return;
+      try {
+        await navigator.clipboard.writeText(txt);
+        showToast('Đã sao chép toàn bộ kết quả.', 'success');
+      } catch {
+        showToast('Không truy cập được clipboard.', 'error');
+      }
+    });
+    this.downloadBtn?.addEventListener('click', () => {
+      const txt = String(this.currentTask?.aiResult || '').trim();
+      if (!txt) return;
+      const slug = String(this.currentTask?.title || 'ket-qua-linh-nhi')
+        .toLowerCase()
+        .replace(/[^a-z0-9\u00C0-\u1EF9]+/gi, '-')
+        .replace(/^-+|-+$/g, '')
+        .slice(0, 48);
+      downloadBlob(new Blob([txt], { type: 'text/markdown;charset=utf-8' }), `${slug || 'ket-qua'}.md`);
+    });
+    this.editBtn?.addEventListener('click', () => {
+      const task = this.currentTask;
+      this.close();
+      if (task) this.onEditTask(task.id);
+    });
+    this.retryBtn?.addEventListener('click', () => {
+      if (this.currentTask) {
+        this.onRetryGeminiTask(this.currentTask);
+      }
+    });
+    this.chatBtn?.addEventListener('click', () => {
+      const task = this.currentTask;
+      this.close();
+      if (task) this.onChatFurther(task);
+    });
+  }
+
+  isOpen() {
+    return this.overlay && !this.overlay.classList.contains('hidden');
+  }
+
+  open(task) {
+    if (!this.overlay || !task) return;
+    this.currentTask = task;
+    this.render(task);
+    this.overlay.classList.remove('hidden');
+    this.onVisibilityChange(true);
+    refreshIcons(this.overlay);
+  }
+
+  refreshIfTask(task) {
+    if (!this.isOpen() || !task || !this.currentTask || task.id !== this.currentTask.id) return;
+    this.currentTask = task;
+    this.render(task);
+    refreshIcons(this.overlay);
+  }
+
+  render(task) {
+    const pillar = PILLAR_MAP[task.pillarId] || { shortName: 'Chung', colorHex: '#0284c7' };
+    const statusLabel = STATUS_LABELS[task.status] || task.status;
+    const assigneeLabel = AI_ASSIGNEE_LABELS[task.aiAssignee] || '';
+    const running = this.isTaskRunning(task.id);
+    const hasResult = Boolean(String(task.aiResult || '').trim());
+    const isError = String(task.aiResult || '').startsWith('[Lỗi tự động xử lý]');
+
+    if (this.metaEl) {
+      this.metaEl.innerHTML = `
+        <span class="pillar-mini-chip" style="--chip-color:${escapeHtml(pillar.colorHex)}">
+          <span class="dot"></span>
+          <span>${escapeHtml(pillar.shortName)}</span>
+        </span>
+        <span class="mini-tag ${task.status === 'done' ? '' : 'is-pending'}">${escapeHtml(statusLabel)}</span>
+        ${assigneeLabel ? `<span class="ai-assignee-badge is-${escapeHtml(task.aiAssignee || 'none')}"><i data-lucide="${task.aiAssignee === 'gemini' ? 'sparkles' : 'cpu'}"></i><span>${escapeHtml(assigneeLabel)}</span></span>` : ''}
+      `;
+    }
+    if (this.titleEl) {
+      this.titleEl.textContent = task.title || 'Chi tiết kết quả';
+    }
+
+    const cleanNote = String(task.note || '')
+      .replace(/^\[(AI:\s*(Antigravity|Gemini))\]\s*/i, '')
+      .trim();
+    if (this.requestEl) {
+      if (cleanNote || task.dueDate) {
+        this.requestEl.classList.remove('hidden');
+        this.requestEl.innerHTML = `
+          <div class="ai-result-req-label"><i data-lucide="clipboard-list"></i><span>Yêu cầu công việc</span>${task.dueDate ? `<span class="ai-result-due tabular">Hạn: ${escapeHtml(formatDateVN(task.dueDate))}</span>` : ''}</div>
+          ${cleanNote ? `<p class="ai-result-req-text">${escapeHtml(cleanNote)}</p>` : ''}
+        `;
+      } else {
+        this.requestEl.classList.add('hidden');
+        this.requestEl.innerHTML = '';
+      }
+    }
+
+    if (this.bodyEl) {
+      if (running) {
+        this.bodyEl.innerHTML = `
+          <div class="ai-result-empty">
+            <i data-lucide="loader-2" class="spin"></i>
+            <span>Linh Nhi đang phân tích và thực hiện công việc này. Kết quả sẽ hiển thị ngay khi hoàn thành…</span>
+          </div>
+        `;
+      } else if (hasResult) {
+        renderRichBotContent(this.bodyEl, task.aiResult, {
+          onToast: (msg, type) => showToast(msg, type),
+        });
+      } else {
+        this.bodyEl.innerHTML = `
+          <div class="ai-result-empty">
+            <i data-lucide="sparkles"></i>
+            <span>Chưa có nội dung kết quả lưu trong hồ sơ. Bạn có thể bấm <strong>Chạy lại Linh Nhi</strong> hoặc <strong>Trao đổi thêm</strong> bên dưới.</span>
+          </div>
+        `;
+      }
+    }
+
+    if (this.retryBtn) {
+      const showRetry = !running && (task.aiAssignee === 'gemini' || isError);
+      this.retryBtn.classList.toggle('hidden', !showRetry);
+    }
+    if (this.copyBtn) this.copyBtn.disabled = !hasResult || running;
+    if (this.downloadBtn) this.downloadBtn.disabled = !hasResult || running;
+  }
+
+  close() {
+    if (!this.overlay) return;
+    this.overlay.classList.add('hidden');
+    this.onVisibilityChange(false);
   }
 }

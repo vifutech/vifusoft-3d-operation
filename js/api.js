@@ -4,7 +4,7 @@
  * IMPORTANT: POST requests use Content-Type: text/plain;charset=utf-8 to avoid CORS preflight failures on GAS.
  */
 
-import { ASSISTANT_NAME, GEMINI_MODELS, STORAGE_KEYS, getTodayIso } from './config.js';
+import { ASSISTANT_NAME, GEMINI_MODELS, PILLAR_MAP, STORAGE_KEYS, getTodayIso } from './config.js';
 import { createMockDashboard } from './mockData.js';
 import { extractVifuAction } from './chatRenderer.js';
 
@@ -335,10 +335,11 @@ export class HubApi {
         dueDate: taskInput.dueDate || '',
         note: (taskInput.note || '').trim(),
         aiAssignee: taskInput.aiAssignee || 'none',
+        aiResult: String(taskInput.aiResult || ''),
       };
       this.mockStore.tasks.unshift(task);
       this.mockStore.updatedAt = new Date().toISOString();
-      return { ok: true, task: structuredClone(task) };
+      return { ok: true, id, task: structuredClone(task) };
     }
     return this._post({ action: 'createTask', task: taskInput });
   }
@@ -353,7 +354,7 @@ export class HubApi {
         id: taskId,
       };
       this.mockStore.updatedAt = new Date().toISOString();
-      return { ok: true, task: structuredClone(this.mockStore.tasks[idx]) };
+      return { ok: true, id: taskId, task: structuredClone(this.mockStore.tasks[idx]) };
     }
     return this._post({ action: 'updateTask', taskId, patch });
   }
@@ -594,6 +595,34 @@ export class HubApi {
       return this._callBrowserGemini(message, context);
     }
     return { ok: false, code: 'NO_GEMINI_KEY', message: 'Chưa cấu hình GEMINI_API_KEY.' };
+  }
+
+  async executeGeminiTask(task, { model, fallbackModels, dashboardSnapshot } = {}) {
+    const pillar = PILLAR_MAP[task.pillarId] || { name: task.pillarId || 'Chung' };
+    const cleanNote = String(task.note || '')
+      .replace(/^\[(AI:\s*(Antigravity|Gemini))\]\s*/i, '')
+      .trim();
+    const prompt = [
+      'Anh giao cho em (Linh Nhi) tự động thực hiện trọn vẹn công việc dưới đây trên VIFUSOFT Operational Hub:',
+      `- Tiêu đề công việc: ${task.title}`,
+      `- Phòng ban: ${pillar.name}`,
+      task.dueDate ? `- Hạn hoàn thành: ${task.dueDate}` : '',
+      `- Yêu cầu chi tiết: ${cleanNote || 'Thực hiện phân tích và đề xuất đầy đủ dựa trên tiêu đề công việc.'}`,
+      '',
+      'YÊU CẦU ĐẦU RA:',
+      '- Thực hiện đầy đủ, chi tiết toàn văn nội dung kết quả (bài nghiên cứu, bản dịch, nội dung, kịch bản hoặc kế hoạch hoàn chỉnh) để lưu thẳng vào hồ sơ công việc.',
+      '- KHÔNG tóm tắt qua loa, KHÔNG sinh khối ```vifu-action.',
+      '- Trình bày bằng Markdown rõ ràng, có cấu trúc để anh đọc trực tiếp trên web.',
+    ]
+      .filter(Boolean)
+      .join('\n');
+
+    return this.askAssistant(prompt, {
+      model: model || GEMINI_MODELS[0].id,
+      fallbackModels: fallbackModels || GEMINI_MODELS.map((m) => m.id),
+      history: [],
+      dashboardSnapshot,
+    });
   }
 
   async createAiJob(jobInput) {
