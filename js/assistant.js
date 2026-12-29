@@ -973,9 +973,33 @@ export class AssistantModal {
     return this.overlay && !this.overlay.classList.contains('hidden');
   }
 
-  openWithTaskContext(task) {
+  syncTaskConversations(tasks, mode = 'live') {
+    if (!Array.isArray(tasks)) return;
+    const liveIds = new Set(tasks.map((t) => String(t.id || '').trim()).filter(Boolean));
+    const prevLen = this.conversations.length;
+    this.conversations = this.conversations.filter((conv) => {
+      if (!conv || !conv.taskId) return true;
+      const belongsToMode = !conv.taskMode || conv.taskMode === mode;
+      if (!belongsToMode) return true;
+      return liveIds.has(String(conv.taskId));
+    });
+    if (this.conversations.length === prevLen) return;
+
+    if (!this.conversations.length) {
+      const fresh = this._createFreshConversation();
+      this.conversations.push(fresh);
+      this.activeConvId = fresh.id;
+    } else if (!this.conversations.some((c) => c.id === this.activeConvId)) {
+      this.activeConvId = this.conversations[0].id;
+    }
+    this._saveConversations();
+    this._renderSidebar();
+    this._renderActiveMessages();
+  }
+
+  openWithTaskContext(task, { mode = 'live' } = {}) {
     if (!task) return;
-    let conv = this.conversations.find((c) => c.taskId && c.taskId === task.id);
+    let conv = this.conversations.find((c) => c.taskId && c.taskId === task.id && (!c.taskMode || c.taskMode === mode));
     const pillarName = PILLAR_MAP[task.pillarId]?.name || task.pillarId || '';
     const cleanNote = String(task.note || '')
       .replace(/^\[(AI:\s*(Antigravity|Gemini))\]\s*/i, '')
@@ -993,6 +1017,7 @@ export class AssistantModal {
       const cleanTitle = `[Việc] ${String(task.title || 'Công việc').trim()}`;
       conv = this._createFreshConversation(cleanTitle.slice(0, 64));
       conv.taskId = task.id;
+      conv.taskMode = mode;
       conv.messages.push({
         id: makeId('msg'),
         role: 'user',

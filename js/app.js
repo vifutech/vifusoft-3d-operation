@@ -2,12 +2,12 @@
  * VIFUSOFT 3D Operational Hub — Main Application Controller
  */
 
-import { ASSISTANT_NAME, PILLARS, PILLAR_MAP, DEFAULT_SETTINGS, STORAGE_KEYS, restoreGlassSettings } from './config.js?v=22';
-import { HubApi } from './api.js?v=22';
-import { OperationalHubScene } from './scene3d.js?v=22';
-import { KanbanView } from './kanban.js?v=22';
-import { AssistantModal } from './assistant.js?v=22';
-import { VoiceController } from './voice.js?v=22';
+import { ASSISTANT_NAME, PILLARS, PILLAR_MAP, DEFAULT_SETTINGS, STORAGE_KEYS, restoreGlassSettings } from './config.js?v=23';
+import { HubApi } from './api.js?v=23';
+import { OperationalHubScene } from './scene3d.js?v=23';
+import { KanbanView } from './kanban.js?v=23';
+import { AssistantModal } from './assistant.js?v=23';
+import { VoiceController } from './voice.js?v=23';
 import {
   AlertsPopover,
   BadgeOverlay,
@@ -20,7 +20,7 @@ import {
   setButtonLoading,
   showToast,
   updateOverviewHud,
-} from './ui.js?v=22';
+} from './ui.js?v=23';
 
 function loadSettings() {
   const rawInterval = Number(localStorage.getItem(STORAGE_KEYS.REFRESH_INTERVAL) || DEFAULT_SETTINGS.refreshInterval);
@@ -888,6 +888,12 @@ class OperationalHubApp {
     if (Array.isArray(this.dashboard.availableModels) && this.dashboard.availableModels.length > 0) {
       this.assistantModal?.applyVerifiedModels(this.dashboard.availableModels);
     }
+    this.assistantModal?.syncTaskConversations(this.dashboard.tasks, this.api.mode || 'live');
+    if (this.resultModal?.isOpen() && this.resultModal.currentTask) {
+      const stillExists = (this.dashboard.tasks || []).find((t) => t.id === this.resultModal.currentTask.id);
+      if (!stillExists) this.resultModal.close();
+      else this.resultModal.refreshIfTask(stillExists);
+    }
     this.assistantModal?.syncEngineBadge();
     if (this.matrixModal?.isOpen()) {
       this.matrixModal.render();
@@ -975,7 +981,7 @@ class OperationalHubApp {
 
   openAssistantForTask(task) {
     if (!task) return;
-    this.assistantModal.openWithTaskContext(task);
+    this.assistantModal.openWithTaskContext(task, { mode: this.api.mode || 'live' });
   }
 
   openTaskResultModal(task) {
