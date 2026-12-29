@@ -2,12 +2,12 @@
  * VIFUSOFT 3D Operational Hub — Main Application Controller
  */
 
-import { ASSISTANT_NAME, PILLARS, PILLAR_MAP, DEFAULT_SETTINGS, STORAGE_KEYS, restoreGlassSettings } from './config.js?v=19';
-import { HubApi } from './api.js?v=19';
-import { OperationalHubScene } from './scene3d.js?v=19';
-import { KanbanView } from './kanban.js?v=19';
-import { AssistantModal } from './assistant.js?v=19';
-import { VoiceController } from './voice.js?v=19';
+import { ASSISTANT_NAME, PILLARS, PILLAR_MAP, DEFAULT_SETTINGS, STORAGE_KEYS, restoreGlassSettings } from './config.js?v=20';
+import { HubApi } from './api.js?v=20';
+import { OperationalHubScene } from './scene3d.js?v=20';
+import { KanbanView } from './kanban.js?v=20';
+import { AssistantModal } from './assistant.js?v=20';
+import { VoiceController } from './voice.js?v=20';
 import {
   AlertsPopover,
   BadgeOverlay,
@@ -20,7 +20,7 @@ import {
   setButtonLoading,
   showToast,
   updateOverviewHud,
-} from './ui.js?v=19';
+} from './ui.js?v=20';
 
 function loadSettings() {
   const rawInterval = Number(localStorage.getItem(STORAGE_KEYS.REFRESH_INTERVAL) || DEFAULT_SETTINGS.refreshInterval);
@@ -731,7 +731,7 @@ class OperationalHubApp {
         this.assistantSpeechBubble?.classList.add('hidden');
         this.assistantSpeechBubble?.classList.remove('is-fading');
       }, 260);
-    }, 2000);
+    }, 3000);
   }
 
   _hideLinhNhiGreeting() {

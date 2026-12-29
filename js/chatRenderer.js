@@ -511,7 +511,7 @@ export function markdownToSafeHtml(rawMd) {
   return html.join('');
 }
 
-function buildStyledDocHtml(title, bodyContent, isWord = false) {
+export function buildStyledDocHtml(title, bodyContent, isWord = false) {
   const isAlreadyHtml = /<!doctype\s+html|<html[\s>]/i.test(bodyContent);
   if (isAlreadyHtml) return bodyContent;
   const bodyHtml = markdownToSafeHtml(bodyContent);

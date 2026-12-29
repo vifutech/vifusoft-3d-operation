@@ -15,7 +15,7 @@ import {
   formatNumber,
   isTaskOverdue,
 } from './config.js';
-import { downloadBlob, renderRichBotContent } from './chatRenderer.js';
+import { buildStyledDocHtml, downloadBlob, renderRichBotContent } from './chatRenderer.js';
 
 export function escapeHtml(str) {
   return String(str ?? '')
@@ -1432,7 +1432,12 @@ export class TaskResultModal {
         .replace(/[^a-z0-9\u00C0-\u1EF9]+/gi, '-')
         .replace(/^-+|-+$/g, '')
         .slice(0, 48);
-      downloadBlob(new Blob([txt], { type: 'text/markdown;charset=utf-8' }), `${slug || 'ket-qua'}.md`);
+      const wordHtml = buildStyledDocHtml(this.currentTask?.title || 'Kết quả thực hiện', txt, true);
+      downloadBlob(
+        new Blob([wordHtml], { type: 'application/msword;charset=utf-8' }),
+        `${slug || 'ket-qua'}.doc`
+      );
+      showToast('Đã tải file Word (.doc).', 'success');
     });
     this.editBtn?.addEventListener('click', () => {
       const task = this.currentTask;

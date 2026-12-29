@@ -27,7 +27,7 @@
     }
   </script>
 
-  <link rel="stylesheet" href="./css/styles.css?v=19" />
+  <link rel="stylesheet" href="./css/styles.css?v=20" />
 </head>
 <body>
   <!-- Fullscreen WebGL 3D Canvas Container -->
@@ -924,21 +924,17 @@
 
       <div class="modal-footer ai-result-footer">
         <div class="ai-result-footer-left">
-          <button type="button" id="ai-result-retry-btn" class="btn btn-glass btn-sm hidden">
+          <button type="button" id="ai-result-retry-btn" class="icon-btn glass-btn hidden" title="Chạy lại Linh Nhi" aria-label="Chạy lại Linh Nhi">
             <i data-lucide="rotate-cw"></i>
-            <span>Chạy lại Linh Nhi</span>
           </button>
-          <button type="button" id="ai-result-copy-btn" class="btn btn-glass btn-sm">
+          <button type="button" id="ai-result-copy-btn" class="icon-btn glass-btn" title="Sao chép kết quả" aria-label="Sao chép kết quả">
             <i data-lucide="copy"></i>
-            <span>Sao chép</span>
           </button>
-          <button type="button" id="ai-result-download-btn" class="btn btn-glass btn-sm">
-            <i data-lucide="download"></i>
-            <span>Tải .md</span>
+          <button type="button" id="ai-result-download-btn" class="icon-btn glass-btn" title="Tải file Word (.doc)" aria-label="Tải file Word (.doc)">
+            <i data-lucide="file-down"></i>
           </button>
-          <button type="button" id="ai-result-edit-btn" class="btn btn-glass btn-sm">
+          <button type="button" id="ai-result-edit-btn" class="icon-btn glass-btn" title="Sửa việc" aria-label="Sửa việc">
             <i data-lucide="pencil"></i>
-            <span>Sửa việc</span>
           </button>
         </div>
         <button type="button" id="ai-result-chat-btn" class="btn btn-primary btn-sm">
@@ -1131,6 +1127,6 @@
   <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
 
   <!-- Main ES Module Entry -->
-  <script type="module" src="./js/app.js?v=19"></script>
+  <script type="module" src="./js/app.js?v=20"></script>
 </body>
 </html>
