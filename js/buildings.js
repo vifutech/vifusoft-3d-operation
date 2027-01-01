@@ -317,7 +317,9 @@ export function createBuildingTexture(id, onReady) {
       if (!bReady || !lReady) return;
       ctx.clearRect(0, 0, size, size);
       // Crop just below the small baked-in top mark (sy=136 keeps roof dragon finials intact)
-      ctx.drawImage(img, 0, 136, 640, 504, 48, 206, 544, 428);
+      if (img.complete && img.naturalWidth > 0) {
+        ctx.drawImage(img, 0, 136, 640, 504, 48, 206, 544, 428);
+      }
       drawCenterLogoCrown(ctx, logoImg, 320, 126);
       tex.needsUpdate = true;
       if (typeof onReady === 'function') onReady();
@@ -326,8 +328,8 @@ export function createBuildingTexture(id, onReady) {
     img.onerror = () => { bReady = true; renderCenter(); };
     logoImg.onload = () => { lReady = true; renderCenter(); };
     logoImg.onerror = () => { lReady = true; renderCenter(); };
-    img.src = `./assets/buildings/center.png`;
-    logoImg.src = `./assets/vifusoft-logo.png`;
+    img.src = `./assets/buildings/center.png?v=24`;
+    logoImg.src = `./assets/vifusoft-logo.png?v=24`;
   } else {
     img.onload = () => {
       ctx.clearRect(0, 0, size, size);
@@ -344,7 +346,7 @@ export function createBuildingTexture(id, onReady) {
     img.onerror = () => {
       if (typeof onReady === 'function') onReady();
     };
-    img.src = `./assets/buildings/${id}.png`;
+    img.src = `./assets/buildings/${id}.png?v=24`;
   }
 
   return tex;

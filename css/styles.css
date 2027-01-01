@@ -4620,10 +4620,6 @@ svg.lucide {
     width: 54px;
     height: 54px;
   }
-  .dt-popover {
-    left: 0;
-    right: auto;
-  }
 }
 
 @media (max-width: 480px) {
@@ -5031,12 +5027,7 @@ svg.lucide {
 }
 
 .spin {
-  animation: spin360 1s linear infinite;
-}
-
-@keyframes spin360 {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
+  animation: spin 1s linear infinite;
 }
 
 .assistant-main-pane .assistant-messages {
@@ -5882,9 +5873,8 @@ select option {
   position: relative;
 }
 
-.glass-panel,
+.glass-panel:not(.kanban-col),
 .jade-panel,
-.pillar-badge,
 .scene-hint,
 .fallback-card {
   background-color: rgba(var(--glass-tint-rgb), var(--glass-alpha)) !important;
@@ -5896,6 +5886,28 @@ select option {
     var(--glass-shadow),
     inset 0 0 20px rgba(255, 255, 255, var(--glass-inner-glow)) !important;
   text-shadow: var(--glass-text-shadow);
+}
+
+/* Kanban columns keep colored top border & drag-over glow (QA-11) + higher text contrast (QA-28) */
+.glass-panel.kanban-col {
+  background-color: rgba(var(--glass-tint-rgb), calc(var(--glass-alpha) + 0.14)) !important;
+  background-image: var(--glass-sheen-grad) !important;
+  backdrop-filter: blur(var(--glass-blur-px)) saturate(var(--glass-sat)) brightness(var(--glass-bright)) !important;
+  -webkit-backdrop-filter: blur(var(--glass-blur-px)) saturate(var(--glass-sat)) brightness(var(--glass-bright)) !important;
+  border-top: 3px solid var(--col-accent, #64748b);
+  box-shadow: var(--glass-shadow);
+}
+
+/* Keep 2-tier badge structure intact and skip per-frame backdrop-filter for GPU smoothness (QA-11, QA-12) */
+.pillar-badge:not(.xianxia-badge) {
+  background-color: rgba(var(--glass-tint-rgb), 0.72) !important;
+  box-shadow: var(--glass-shadow);
+}
+
+.pillar-badge.xianxia-badge {
+  background: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
 }
 
 .glass-strong,
@@ -5916,9 +5928,14 @@ select option {
     inset 0 0 16px rgba(255, 255, 255, calc(var(--glass-inner-glow) * 0.75)) !important;
 }
 
+/* Disable expensive blur while resizing the chat window for 60 FPS drag (QA-12) */
+.assistant-studio-card.is-resizing,
+.assistant-studio-card.is-resizing .glass-strong {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
 .glass-subcard,
-.trello-card,
-.task-card,
 .kpi-card,
 .setting-block {
   background-color: rgba(var(--glass-tint-rgb), calc(var(--glass-alpha) * 0.92));
@@ -5927,11 +5944,55 @@ select option {
   box-shadow: var(--glass-shadow);
 }
 
-/* Smooth optical gradient beveled rim via mask-composite */
-.glass-panel::before,
+/* Restore crisp status-tinted Kanban & Drawer cards with strong legibility (QA-11, QA-28) */
+.trello-card {
+  background-color: var(--card-bg, rgba(var(--glass-tint-strong-rgb), 0.76)) !important;
+  border: 1px solid var(--card-border, var(--glass-border)) !important;
+  border-left: 3.5px solid var(--card-accent, var(--brand-cyan)) !important;
+  box-shadow: var(--glass-shadow);
+}
+
+.task-card {
+  background-color: rgba(var(--glass-tint-strong-rgb), 0.76);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
+}
+
+:root[data-theme="light"] .trello-card.status-todo {
+  --card-accent: #f59e0b;
+  --card-bg: rgba(255, 250, 235, 0.94);
+  --card-border: rgba(245, 158, 11, 0.34);
+}
+:root[data-theme="light"] .trello-card.status-in_progress {
+  --card-accent: #0284c7;
+  --card-bg: rgba(235, 247, 255, 0.94);
+  --card-border: rgba(2, 132, 199, 0.32);
+}
+:root[data-theme="light"] .trello-card.status-done {
+  --card-accent: #10b981;
+  --card-bg: rgba(236, 253, 245, 0.94);
+  --card-border: rgba(16, 185, 129, 0.34);
+}
+:root[data-theme="dark"] .trello-card.status-todo {
+  --card-accent: #fbbf24;
+  --card-bg: rgba(58, 38, 10, 0.72);
+  --card-border: rgba(251, 191, 36, 0.34);
+}
+:root[data-theme="dark"] .trello-card.status-in_progress {
+  --card-accent: #38bdf8;
+  --card-bg: rgba(12, 46, 84, 0.76);
+  --card-border: rgba(56, 189, 248, 0.36);
+}
+:root[data-theme="dark"] .trello-card.status-done {
+  --card-accent: #34d399;
+  --card-bg: rgba(10, 56, 44, 0.72);
+  --card-border: rgba(52, 211, 153, 0.36);
+}
+
+/* Smooth optical gradient beveled rim via mask-composite (never on xianxia-badge or kanban-col) */
+.glass-panel:not(.kanban-col)::before,
 .glass-strong::before,
-.jade-panel::before,
-.pillar-badge::before {
+.jade-panel::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -5956,19 +6017,6 @@ select option {
 .overview-hud::before {
   inset: 0 !important;
   border: none !important;
-}
-
-/* Ultra-fine glass grain on translucent panels (never on .glass-strong so speech tails stay free) */
-.glass-panel:not(.glass-strong)::after,
-.jade-panel:not(.glass-strong)::after,
-.glass-noise::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  opacity: 0.032;
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  pointer-events: none;
 }
 
 /* Shrink Linh Nhi orb to 2/3 current size (Desktop: 116->78px, Mobile: 88->60px) */
@@ -6252,5 +6300,60 @@ select option {
   }
   .ai-result-footer-left {
     justify-content: flex-start;
+  }
+}
+
+/* Touch-friendly Kanban column move dropdown (QA-16) */
+.kanban-mobile-status {
+  display: none;
+  margin-left: auto;
+  width: auto;
+  max-width: 100%;
+  height: 28px;
+  line-height: 1;
+  padding: 0 24px 0 10px;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  border-radius: 999px;
+  flex-shrink: 0;
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%230f294a' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 8px center;
+  background-size: 12px 12px;
+}
+
+:root[data-theme="dark"] .kanban-mobile-status {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23e2e8f0' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+
+@media (hover: none), (max-width: 980px) {
+  .kanban-mobile-status {
+    display: inline-block;
+  }
+}
+
+/* Alerts close button (no inline style, >=38px touch target on mobile — QA-26) */
+.alerts-close-btn {
+  width: 32px;
+  height: 32px;
+}
+
+@media (max-width: 768px) {
+  .alerts-close-btn {
+    width: 38px;
+    height: 38px;
+  }
+}
+
+/* Prevent model selector crowding the Close X button on narrow phones (QA-22) */
+@media (max-width: 420px) {
+  .compact-model-select {
+    min-width: 88px;
+    max-width: 132px;
+    font-size: 10.5px;
+    padding: 0 18px 0 7px;
   }
 }

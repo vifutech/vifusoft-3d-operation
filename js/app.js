@@ -2,12 +2,12 @@
  * VIFUSOFT 3D Operational Hub — Main Application Controller
  */
 
-import { ASSISTANT_NAME, PILLARS, PILLAR_MAP, DEFAULT_SETTINGS, STORAGE_KEYS, restoreGlassSettings } from './config.js?v=23';
-import { HubApi } from './api.js?v=23';
-import { OperationalHubScene } from './scene3d.js?v=23';
-import { KanbanView } from './kanban.js?v=23';
-import { AssistantModal } from './assistant.js?v=23';
-import { VoiceController } from './voice.js?v=23';
+import { ASSISTANT_NAME, PILLARS, PILLAR_MAP, DEFAULT_SETTINGS, STORAGE_KEYS, restoreGlassSettings } from './config.js?v=24';
+import { HubApi } from './api.js?v=24';
+import { OperationalHubScene } from './scene3d.js?v=24';
+import { KanbanView } from './kanban.js?v=24';
+import { AssistantModal } from './assistant.js?v=24';
+import { VoiceController } from './voice.js?v=24';
 import {
   AlertsPopover,
   BadgeOverlay,
@@ -20,7 +20,7 @@ import {
   setButtonLoading,
   showToast,
   updateOverviewHud,
-} from './ui.js?v=23';
+} from './ui.js?v=24';
 
 function loadSettings() {
   const rawInterval = Number(localStorage.getItem(STORAGE_KEYS.REFRESH_INTERVAL) || DEFAULT_SETTINGS.refreshInterval);
@@ -84,6 +84,8 @@ class OperationalHubApp {
     this.assistantSpeechBubble = document.getElementById('assistant-speech-bubble');
     this.greetingTimer = null;
     this.runningGeminiTaskIds = new Set();
+    this.pendingStatusUpdates = 0;
+    this.syncSeq = 0;
     this.mobileMenuBtn = document.getElementById('mobile-menu-btn');
     this.mobileMenuDropdown = document.getElementById('mobile-menu-dropdown');
     this.mobileMenuPillars = document.getElementById('mobile-menu-pillars');
@@ -768,7 +770,6 @@ class OperationalHubApp {
     this.alertsPopover?.close();
     this.matrixModal?.close();
     this.assistantModal?.close();
-    this.assistantModal?.resetHistory();
     this.assistantDock?.classList.add('hidden');
     this.headerEl.classList.add('hidden');
     this.kanbanViewEl.classList.add('hidden');
@@ -1015,8 +1016,19 @@ class OperationalHubApp {
         throw new Error(res?.message || 'Chưa cấu hình GEMINI_API_KEY hoặc model tạm thời không phản hồi.');
       }
 
+      // Ensure the task was not deleted while Gemini was running
+      const stillPresent = (this.dashboard?.tasks || []).some((t) => t.id === task.id);
+      if (!stillPresent) {
+        this.logActivity(`${ASSISTANT_NAME} bỏ qua lưu kết quả vì việc ${task.id} đã bị xóa.`);
+        return;
+      }
+
       await this.api.updateTask(task.id, { status: 'done', aiResult: res.reply });
-      this.dashboard = await this.api.getDashboard();
+      const seq = ++this.syncSeq;
+      const latestDash = await this.api.getDashboard();
+      if (seq === this.syncSeq) {
+        this.dashboard = latestDash;
+      }
       const updated = (this.dashboard?.tasks || []).find((t) => t.id === task.id);
       if (updated) {
         this.resultModal?.refreshIfTask(updated);
@@ -1025,11 +1037,18 @@ class OperationalHubApp {
     } catch (err) {
       const errNote = `[Lỗi tự động xử lý] ${err.message || err}`;
       try {
-        await this.api.updateTask(task.id, { status: 'in_progress', aiResult: errNote });
-        this.dashboard = await this.api.getDashboard();
-        const updated = (this.dashboard?.tasks || []).find((t) => t.id === task.id);
-        if (updated) {
-          this.resultModal?.refreshIfTask(updated);
+        const stillPresent = (this.dashboard?.tasks || []).some((t) => t.id === task.id);
+        if (stillPresent) {
+          await this.api.updateTask(task.id, { status: 'in_progress', aiResult: errNote });
+          const seq = ++this.syncSeq;
+          const latestDash = await this.api.getDashboard();
+          if (seq === this.syncSeq) {
+            this.dashboard = latestDash;
+          }
+          const updated = (this.dashboard?.tasks || []).find((t) => t.id === task.id);
+          if (updated) {
+            this.resultModal?.refreshIfTask(updated);
+          }
         }
       } catch {
         // ignore
@@ -1053,10 +1072,21 @@ class OperationalHubApp {
         payload.status !== 'done' &&
         (!existing?.aiResult || String(existing.aiResult).startsWith('[Lỗi tự động xử lý]')) &&
         existing?.aiAssignee !== 'gemini';
+      const shouldPushAgy =
+        payload.aiAssignee === 'antigravity' && existing?.aiAssignee !== 'antigravity';
       const updatePayload = shouldAutoRun ? { ...payload, status: 'in_progress' } : payload;
       await this.api.updateTask(editId, updatePayload);
       this.logActivity(`Cập nhật việc ${editId}: ${payload.title}`);
-      if (!shouldAutoRun) {
+      if (shouldPushAgy) {
+        const pillarShort = PILLAR_MAP[payload.pillarId]?.shortName || 'VIFUSOFT';
+        await this.api.createAiJob({
+          jobType: 'custom_ai',
+          targetApp: pillarShort,
+          title: `[${editId}] ${payload.title}`,
+        });
+        this.logActivity(`Tự đẩy job sang AI_Jobs (Gravity): ${payload.title}`);
+        showToast('Đã cập nhật việc & tự đẩy sang hàng đợi Gravity (AI_Jobs).', 'success');
+      } else if (!shouldAutoRun) {
         showToast('Đã cập nhật công việc.', 'success');
       }
       this.dashboard = await this.api.getDashboard();
@@ -1105,12 +1135,10 @@ class OperationalHubApp {
       task.status = newStatus;
       this.renderAll();
     }
+    this.pendingStatusUpdates++;
+    const seq = ++this.syncSeq;
     try {
       await this.api.updateTask(taskId, { status: newStatus });
-      if (this.api.mode === 'live') {
-        this.dashboard = await this.api.getDashboard();
-        this.renderAll();
-      }
       this.logActivity(`Đổi trạng thái ${taskId} → ${newStatus}`);
       showToast('Đã cập nhật trạng thái.', 'success');
     } catch (err) {
@@ -1121,6 +1149,19 @@ class OperationalHubApp {
       }
       if (err.code !== 'UNAUTHORIZED') {
         showToast(err.message || 'Không cập nhật được trạng thái.', 'error');
+      }
+    } finally {
+      this.pendingStatusUpdates = Math.max(0, this.pendingStatusUpdates - 1);
+      if (this.api.mode === 'live' && this.pendingStatusUpdates === 0) {
+        try {
+          const fresh = await this.api.getDashboard();
+          if (seq === this.syncSeq && this.pendingStatusUpdates === 0) {
+            this.dashboard = fresh;
+            this.renderAll();
+          }
+        } catch {
+          // keep current optimistic state
+        }
       }
     }
   }

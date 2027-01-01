@@ -4,9 +4,9 @@
  * IMPORTANT: POST requests use Content-Type: text/plain;charset=utf-8 to avoid CORS preflight failures on GAS.
  */
 
-import { ASSISTANT_NAME, GEMINI_MODELS, PILLAR_MAP, STORAGE_KEYS, getTodayIso } from './config.js';
-import { createMockDashboard } from './mockData.js';
-import { extractVifuAction } from './chatRenderer.js';
+import { ASSISTANT_NAME, GEMINI_MODELS, PILLAR_MAP, STORAGE_KEYS, getTodayIso } from './config.js?v=24';
+import { createMockDashboard } from './mockData.js?v=24';
+import { extractVifuAction } from './chatRenderer.js?v=24';
 
 function buildLinhNhiSystemPrompt({ todayIso, modeLabel, snapshot }) {
   return [
@@ -104,9 +104,12 @@ export function formatTaskResultForSheet(rawText) {
   const sepRe = /^\s*\|?(\s*:?-{2,}:?\s*\|)+\s*:?-{2,}:?\s*\|?\s*$/;
   const stripInline = (s) =>
     String(s || '')
+      .replace(/`([^`]+)`/g, '$1')
       .replace(/\*\*([^*]+)\*\*/g, '$1')
       .replace(/__([^_]+)__/g, '$1')
       .replace(/~~([^~]+)~~/g, '$1')
+      .replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,!?:;]|$)/g, '$1$2')
+      .replace(/(^|[\s(])_([^_\n]+)_(?=[\s).,!?:;]|$)/g, '$1$2')
       .trim();
   const parseCells = (line) =>
     line
@@ -157,9 +160,12 @@ export function formatTaskResultForSheet(rawText) {
       line = line.replace(/^\s*[-*]\s+/, '• ');
     }
     line = line
+      .replace(/`([^`]+)`/g, '$1')
       .replace(/\*\*([^*]+)\*\*/g, '$1')
       .replace(/__([^_]+)__/g, '$1')
-      .replace(/~~([^~]+)~~/g, '$1');
+      .replace(/~~([^~]+)~~/g, '$1')
+      .replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,!?:;]|$)/g, '$1$2')
+      .replace(/(^|[\s(])_([^_\n]+)_(?=[\s).,!?:;]|$)/g, '$1$2');
     out.push(line);
   }
 
@@ -369,19 +375,7 @@ export class HubApi {
       this.mockStore.updatedAt = new Date().toISOString();
       return structuredClone(this.mockStore);
     }
-    const sep = this.apiUrl.includes('?') ? '&' : '?';
-    const url = `${this.apiUrl}${sep}action=getDashboard&token=${encodeURIComponent(this.token)}`;
-    const data = await this._fetchJson(url);
-    if (data.code === 'UNAUTHORIZED') {
-      this.clearSession();
-      this.onUnauthorized(data.message || 'Phiên đăng nhập đã hết hạn.');
-      const err = new Error(data.message || 'Phiên đăng nhập đã hết hạn.');
-      err.code = 'UNAUTHORIZED';
-      throw err;
-    }
-    if (!data.ok) {
-      throw new Error(data.message || 'Không tải được dữ liệu bảng điều hành.');
-    }
+    const data = await this._post({ action: 'getDashboard' }, { requireAuth: true });
     this.mode = 'live';
     return {
       mode: 'live',
@@ -394,9 +388,18 @@ export class HubApi {
     };
   }
 
+  _genUniqueDemoId(list, prefix, min = 700, span = 299) {
+    const existing = new Set((list || []).map((x) => String(x.id || '')));
+    for (let i = 0; i < 60; i++) {
+      const candidate = `${prefix}-${Math.floor(min + Math.random() * span)}`;
+      if (!existing.has(candidate)) return candidate;
+    }
+    return `${prefix}-${Date.now().toString().slice(-6)}`;
+  }
+
   async createTask(taskInput) {
     if (this.mode === 'demo') {
-      const id = `TK-${Math.floor(700 + Math.random() * 299)}`;
+      const id = this._genUniqueDemoId(this.mockStore.tasks, 'TK', 1000, 8999);
       const task = {
         id,
         pillarId: taskInput.pillarId,
@@ -452,18 +455,21 @@ export class HubApi {
       this.mockStore.updatedAt = new Date().toISOString();
       return { ok: true, app: structuredClone(app) };
     }
-    return this._post({ action: 'updateMetric', sheetName: 'Sản phẩm & Truyền thông', key: code, value: Boolean(value) ? 1 : 0, field });
+    return this._post({ action: 'updateProductMatrix', code, field, value: Boolean(value) });
   }
 
   async _invokeBrowserModel(model, systemText, contents, timeoutMs = 45000) {
     const key = this.demoGeminiKey;
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`;
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
     try {
       const res = await fetch(endpoint, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': key,
+        },
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: systemText }] },
           contents,
@@ -577,7 +583,9 @@ export class HubApi {
 
     // Last resort: dynamically discover live Free Tier models from the user's API key
     try {
-      const listRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(this.demoGeminiKey)}`);
+      const listRes = await fetch('https://generativelanguage.googleapis.com/v1beta/models', {
+        headers: { 'x-goog-api-key': this.demoGeminiKey },
+      });
       if (listRes.ok) {
         const listJson = await listRes.json().catch(() => ({}));
         const extra = (listJson.models || [])
@@ -600,7 +608,9 @@ export class HubApi {
   async _probeBrowserModels() {
     const key = this.demoGeminiKey;
     if (!key) throw new Error('Chưa có Gemini API Key cục bộ để kiểm tra.');
-    const listRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(key)}`);
+    const listRes = await fetch('https://generativelanguage.googleapis.com/v1beta/models', {
+      headers: { 'x-goog-api-key': key },
+    });
     const listJson = await listRes.json().catch(() => ({}));
     if (!listRes.ok) {
       throw new Error(listJson?.error?.message || `Không lấy được danh sách model (HTTP ${listRes.status}).`);
@@ -690,6 +700,7 @@ export class HubApi {
       .join('\n');
 
     const res = await this.askAssistant(prompt, {
+      mode: 'task',
       model: model || GEMINI_MODELS[0].id,
       fallbackModels: fallbackModels || GEMINI_MODELS.map((m) => m.id),
       history: [],
@@ -704,8 +715,11 @@ export class HubApi {
   async createAiJob(jobInput) {
     if (this.mode === 'demo') {
       const now = new Date().toISOString();
+      if (!Array.isArray(this.mockStore.aiJobs)) {
+        this.mockStore.aiJobs = [];
+      }
       const job = {
-        id: `JOB-${Math.floor(200 + Math.random() * 799)}`,
+        id: this._genUniqueDemoId(this.mockStore.aiJobs, 'JOB', 1000, 8999),
         jobType: jobInput.jobType || 'custom_ai',
         targetApp: jobInput.targetApp || 'VIFUSOFT',
         title: String(jobInput.title || '').trim(),

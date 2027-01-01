@@ -4,7 +4,7 @@
  * and push-to-talk command capture never collide on Chrome / Android / iOS.
  */
 
-import { normalizeVN } from './config.js';
+import { normalizeVN } from './config.js?v=24';
 
 const SpeechRecognitionCtor =
   typeof window !== 'undefined'

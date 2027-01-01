@@ -2,9 +2,9 @@
 <html lang="vi" data-theme="light">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>VIFUSOFT 3D Operational Hub</title>
-  <link rel="icon" type="image/png" href="./assets/vifusoft-logo.png" />
+  <link rel="icon" type="image/png" href="./assets/vifusoft-logo.png?v=24" />
 
   <!-- Google Fonts: Be Vietnam Pro -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -14,8 +14,8 @@
     rel="stylesheet"
   />
 
-  <!-- Lucide Icons (fixed version for stability) -->
-  <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
+  <!-- Lucide Icons (fixed version + SRI for stability & integrity) -->
+  <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" integrity="sha384-uTYyvsSSUZeaPhb5RbKlQa0zY/WpX/QHfvg2mczXyBQOpkWPEDy9lczyp+w7SKXu" crossorigin="anonymous" defer></script>
 
   <!-- Three.js ES Module Import Map -->
   <script type="importmap">
@@ -92,10 +92,9 @@
       <a href="#top" class="brand-lockup" id="brand-home-link" title="Về góc nhìn tổng quan 3D">
         <span class="brand-logo-wrap">
           <img
-            src="./assets/vifusoft-logo.svg"
+            src="./assets/vifusoft-logo.png?v=24"
             alt="VIFUSOFT"
             class="brand-logo"
-            onerror="this.onerror=null;this.src='./assets/vifusoft-logo.png';"
           />
         </span>
         <span class="brand-copy">
@@ -216,7 +215,7 @@
       <button type="button" class="mm-item" data-mm-action="overview">
         <i data-lucide="compass"></i><span>Tổng quan vận hành</span>
       </button>
-      <div class="mm-section-label">6 Cụm Vận Hành</div>
+      <div class="mm-section-label">6 Trụ Cột</div>
       <div class="mm-pillars-list" id="mobile-menu-pillars"></div>
       <div class="mm-section-label">Tác vụ hệ thống</div>
       <div class="mm-grid-2">
@@ -419,7 +418,7 @@
       <div class="login-card-anchor">
         <!-- Thạch Hạo leaning effortlessly against the left edge of the Login Card (height matches card) -->
         <div id="login-character-left" class="login-character-left" aria-hidden="true">
-          <img src="./assets/login/thach-hao.png?v=2" alt="Thạch Hạo" class="login-character-img" />
+          <img src="./assets/login/thach-hao.png?v=24" alt="Thạch Hạo" class="login-character-img" />
         </div>
 
         <div class="login-card-neon-wrap">
@@ -447,10 +446,9 @@
           <div class="login-brand">
         <div class="login-logo-ring">
           <img
-            src="./assets/vifusoft-logo.svg"
+            src="./assets/vifusoft-logo.png?v=24"
             alt="VIFUSOFT"
             class="brand-logo login-logo"
-            onerror="this.onerror=null;this.src='./assets/vifusoft-logo.png';"
           />
         </div>
         <h1 class="login-title">VIFUSOFT</h1>
@@ -877,33 +875,6 @@
     </div>
   </div>
 
-  <!-- ==================== CUSTOM GLASS CONFIRM MODAL ==================== -->
-  <div id="confirm-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="confirm-modal-title">
-    <div class="modal-card glass-panel glass-strong modal-sm">
-      <div class="confirm-head">
-        <div class="confirm-icon">
-          <i data-lucide="trash-2"></i>
-        </div>
-        <div>
-          <h2 id="confirm-modal-title" class="confirm-title">Xác nhận xóa</h2>
-          <p id="confirm-modal-desc" class="confirm-desc">Thao tác này sẽ xóa tác vụ khỏi bảng điều hành.</p>
-        </div>
-      </div>
-
-      <div id="confirm-modal-detail" class="confirm-detail"></div>
-
-      <div class="modal-footer">
-        <button type="button" id="confirm-cancel-btn" class="btn btn-glass">
-          <span>Hủy</span>
-        </button>
-        <button type="button" id="confirm-accept-btn" class="btn btn-danger-solid">
-          <i data-lucide="trash-2"></i>
-          <span>Xác nhận xóa</span>
-        </button>
-      </div>
-    </div>
-  </div>
-
   <!-- ==================== AI TASK RESULT VIEWER MODAL ==================== -->
   <div id="ai-result-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="ai-result-title">
     <div class="modal-card glass-panel glass-strong modal-lg ai-result-card">
@@ -952,7 +923,7 @@
         <button type="button" id="alerts-tab-priority" class="alerts-tab active" role="tab" aria-selected="true">Cảnh báo ưu tiên</button>
         <button type="button" id="alerts-tab-log" class="alerts-tab" role="tab" aria-selected="false">Nhật ký</button>
       </div>
-      <button type="button" id="alerts-close-btn" class="icon-btn glass-btn" style="width:30px;height:30px" aria-label="Đóng">
+      <button type="button" id="alerts-close-btn" class="icon-btn glass-btn alerts-close-btn" aria-label="Đóng">
         <i data-lucide="x"></i>
       </button>
     </div>
@@ -1009,7 +980,7 @@
     <button id="assistant-fab" type="button" class="assistant-orb-btn" title="Mở trợ lý Linh Nhi (Ctrl+K)" aria-label="Mở trợ lý Linh Nhi">
       <img
         id="assistant-avatar-img"
-        src="./assets/linh-nhi-avatar.jpg"
+        src="./assets/linh-nhi-avatar.jpg?v=24"
         alt="Linh Nhi"
         decoding="async"
         class="assistant-orb-img"
@@ -1067,7 +1038,7 @@
                 <i data-lucide="panel-left"></i>
               </button>
               <h2 class="modal-title assistant-title-wrap">
-                <img src="./assets/linh-nhi-avatar.jpg" alt="Linh Nhi" decoding="async" class="assistant-header-avatar" />
+                <img src="./assets/linh-nhi-avatar.jpg?v=24" alt="Linh Nhi" decoding="async" class="assistant-header-avatar" />
                 <span id="assistant-modal-name">Linh Nhi</span>
               </h2>
               <select id="assistant-model-select" class="assistant-model-select compact-model-select" aria-label="Chọn model Gemini"></select>
@@ -1123,10 +1094,37 @@
     </div>
   </div>
 
+  <!-- ==================== CUSTOM GLASS CONFIRM MODAL (TOP LAYER) ==================== -->
+  <div id="confirm-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="confirm-modal-title">
+    <div class="modal-card glass-panel glass-strong modal-sm">
+      <div class="confirm-head">
+        <div class="confirm-icon">
+          <i data-lucide="trash-2"></i>
+        </div>
+        <div>
+          <h2 id="confirm-modal-title" class="confirm-title">Xác nhận xóa</h2>
+          <p id="confirm-modal-desc" class="confirm-desc">Thao tác này sẽ xóa tác vụ khỏi bảng điều hành.</p>
+        </div>
+      </div>
+
+      <div id="confirm-modal-detail" class="confirm-detail"></div>
+
+      <div class="modal-footer">
+        <button type="button" id="confirm-cancel-btn" class="btn btn-glass">
+          <span>Hủy</span>
+        </button>
+        <button type="button" id="confirm-accept-btn" class="btn btn-danger-solid">
+          <i data-lucide="trash-2"></i>
+          <span>Xác nhận xóa</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast Container -->
   <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
 
   <!-- Main ES Module Entry -->
-  <script type="module" src="./js/app.js?v=23"></script>
+  <script type="module" src="./js/app.js?v=24"></script>
 </body>
 </html>

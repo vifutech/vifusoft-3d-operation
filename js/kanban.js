@@ -10,7 +10,7 @@ import {
   PILLAR_MAP,
   isTaskOverdue,
   normalizeVN,
-} from './config.js';
+} from './config.js?v=24';
 
 const KANBAN_COLUMNS = [
   { id: 'todo', label: 'Chờ xử lý', icon: 'clock' },
@@ -35,9 +35,15 @@ function escapeHtml(str) {
 
 function formatShortDate(iso) {
   if (!iso) return '';
-  const parts = String(iso).slice(0, 10).split('-');
-  if (parts.length !== 3) return String(iso);
-  return `${parts[2]}/${parts[1]}`;
+  const raw = String(iso).trim();
+  const [datePart, timePart] = raw.split('T');
+  const parts = String(datePart || '').slice(0, 10).split('-');
+  if (parts.length !== 3) return raw;
+  const base = `${parts[2]}/${parts[1]}`;
+  if (timePart && timePart.includes(':')) {
+    return `${base} ${timePart.slice(0, 5)}`;
+  }
+  return base;
 }
 
 export class KanbanView {
@@ -184,7 +190,7 @@ export class KanbanView {
             task.aiAssignee && task.aiAssignee !== 'none'
               ? `<button type="button" class="ai-assignee-badge is-${escapeHtml(task.aiAssignee)}" data-action="ai" data-task-id="${escapeHtml(task.id)}" title="${escapeHtml(AI_ASSIGNEE_LABELS[task.aiAssignee] || task.aiAssignee)}">
                    <i data-lucide="${task.aiAssignee === 'gemini' ? 'sparkles' : 'cpu'}"></i>
-                   <span>${escapeHtml(task.aiAssignee === 'gemini' ? 'Linh Nhi' : 'AGY')}</span>
+                   <span>${escapeHtml(AI_ASSIGNEE_LABELS[task.aiAssignee] || task.aiAssignee)}</span>
                  </button>`
               : ''
           }
@@ -208,6 +214,9 @@ export class KanbanView {
                  </span>`
               : ''
           }
+          <select class="kanban-mobile-status inline-status-select" data-action="move-status" data-task-id="${escapeHtml(task.id)}" aria-label="Chuyển cột công việc">
+            ${KANBAN_COLUMNS.map((c) => `<option value="${escapeHtml(c.id)}" ${c.id === colId ? 'selected' : ''}>${escapeHtml(c.label)}</option>`).join('')}
+          </select>
         </div>
       </article>
     `;
@@ -229,7 +238,7 @@ export class KanbanView {
         this.columnsEl.querySelectorAll('.kanban-col').forEach((c) => c.classList.remove('is-drag-over'));
       });
       card.addEventListener('click', (e) => {
-        if (e.target.closest('button')) return;
+        if (e.target.closest('button, select, option')) return;
         const task = this.tasks.find((t) => t.id === card.dataset.taskId);
         if (task && (task.aiResult || this.isTaskRunning(task.id))) {
           this.onViewTaskResult(task);
@@ -284,8 +293,21 @@ export class KanbanView {
         const task = this.tasks.find((t) => t.id === btn.dataset.taskId);
         if (task) {
           if (task.aiResult || this.isTaskRunning(task.id)) this.onViewTaskResult(task);
+          else if (task.aiAssignee === 'antigravity') this.onEditTask(task.id);
           else this.onAskGeminiTask(task);
         }
+      });
+    });
+
+    this.columnsEl.querySelectorAll('[data-action="move-status"]').forEach((sel) => {
+      sel.addEventListener('click', (e) => e.stopPropagation());
+      sel.addEventListener('change', (e) => {
+        e.stopPropagation();
+        const id = sel.dataset.taskId;
+        const nextStatus = sel.value;
+        const task = this.tasks.find((t) => t.id === id);
+        if (!id || !nextStatus || (task && task.status === nextStatus)) return;
+        this.onStatusChange(id, nextStatus);
       });
     });
 

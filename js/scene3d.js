@@ -9,8 +9,8 @@
 
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { PILLARS } from './config.js';
-import { createBuildingTexture } from './buildings.js';
+import { PILLARS } from './config.js?v=24';
+import { createBuildingTexture } from './buildings.js?v=24';
 
 const PILLAR_R = 14.8;
 const BUILD_SIZE = 5.5;
@@ -498,16 +498,19 @@ function drawDongSonRosette(ctx, scale, pal) {
   ctx.restore();
 }
 
-function createDongSonRingTexture(theme = 'light') {
+function createDongSonRingTexture(theme = 'light', maxAniso = 4) {
   const isLight = theme === 'light';
-  const s = 2048;
+  const s = 1024;
   const c = document.createElement('canvas');
   c.width = s;
   c.height = s;
   const ctx = c.getContext('2d');
-  const cx = s / 2;
-  const cy = s / 2;
   ctx.clearRect(0, 0, s, s);
+  // Internal Đông Sơn drawing geometry uses a 2048×2048 virtual grid; scale cleanly to 1024×1024 (75% less VRAM)
+  const scale = s / 2048;
+  ctx.scale(scale, scale);
+  const cx = 1024;
+  const cy = 1024;
 
   const pal = isLight
     ? {
@@ -701,7 +704,7 @@ function createDongSonRingTexture(theme = 'light') {
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 8;
+  tex.anisotropy = Math.min(4, maxAniso || 4);
   return tex;
 }
 
@@ -711,9 +714,9 @@ function createDongSonSheenTexture() {
   c.width = s;
   c.height = s;
   const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, s, s);
   const cx = s / 2;
   const cy = s / 2;
-  ctx.clearRect(0, 0, s, s);
   for (let i = 0; i < 3; i++) {
     const a = (i / 3) * Math.PI * 2;
     const grad = ctx.createRadialGradient(cx, cy, 175, cx, cy, 240);
@@ -1167,9 +1170,10 @@ export class OperationalHubScene {
     this.innerOrbitRing.position.y = -0.35;
     this.islandGroup.add(this.innerOrbitRing);
 
-    // Đông Sơn Bronze Drum & Chim Lạc Hồng Shimmering Ring (museum-grade 2048px relief)
-    this.dongSonTexLight = createDongSonRingTexture('light');
-    this.dongSonTexDark = createDongSonRingTexture('dark');
+    // Đông Sơn Bronze Drum & Chim Lạc Hồng Shimmering Ring (crisp 1024px relief, VRAM-friendly)
+    const maxAniso = Math.min(4, this.renderer?.capabilities?.getMaxAnisotropy?.() || 4);
+    this.dongSonTexLight = createDongSonRingTexture('light', maxAniso);
+    this.dongSonTexDark = createDongSonRingTexture('dark', maxAniso);
     this.dongSonRing = new THREE.Mesh(
       new THREE.PlaneGeometry(25.2, 25.2),
       new THREE.MeshBasicMaterial({
@@ -1580,11 +1584,14 @@ export class OperationalHubScene {
         sc.comet.update([], 0);
       }
       this.paused = true;
+      this._stopLoop();
       this.renderer.render(this.scene, this.camera);
     } else {
       this.paused = false;
       this.clock.getDelta();
       this.renderer.render(this.scene, this.camera);
+      this._updateBadgeProjections();
+      this._resumeLoop();
     }
   }
 
@@ -1607,7 +1614,12 @@ export class OperationalHubScene {
 
   setPaused(paused) {
     this.paused = Boolean(paused);
-    if (!this.paused) this.clock.getDelta();
+    if (this.paused) {
+      this._stopLoop();
+    } else {
+      this.clock.getDelta();
+      this._resumeLoop();
+    }
   }
 
   setSelectedPillar(pillarId) {
@@ -1700,6 +1712,7 @@ export class OperationalHubScene {
     const initW = this.container.clientWidth || window.innerWidth;
     const initH = this.container.clientHeight || window.innerHeight;
     this._lastPortrait = initW < initH;
+    this._lastW = initW;
     this._onResize = () => {
       if (this.disposed) return;
       const w = this.container.clientWidth || window.innerWidth;
@@ -1712,17 +1725,36 @@ export class OperationalHubScene {
       this.renderer.setSize(w, h);
       this._domRect = dom.getBoundingClientRect();
       const nowPortrait = w < h;
-      if (nowPortrait !== this._lastPortrait || nowPortrait) {
+      const widthChanged = Math.abs(w - (this._lastW || w)) > 24;
+      if (nowPortrait !== this._lastPortrait || (nowPortrait && widthChanged)) {
         this._lastPortrait = nowPortrait;
+        this._lastW = w;
         if (!this.selectedPillarId) {
           this.resetCamera(true);
         }
+      } else {
+        this._lastW = w;
       }
       if (this.paused || this.backgroundOnly) {
         this.renderer.render(this.scene, this.camera);
       }
     };
     window.addEventListener('resize', this._onResize);
+
+    this._onContextLost = (e) => {
+      e.preventDefault();
+      this._contextLost = true;
+      this._stopLoop();
+      document.getElementById('webgl-fallback')?.classList.remove('hidden');
+    };
+    this._onContextRestored = () => {
+      this._contextLost = false;
+      document.getElementById('webgl-fallback')?.classList.add('hidden');
+      this.clock.getDelta();
+      this._resumeLoop();
+    };
+    dom.addEventListener('webglcontextlost', this._onContextLost, false);
+    dom.addEventListener('webglcontextrestored', this._onContextRestored, false);
 
     this._onPointerDown = (e) => {
       this.pointerDownPos = { x: e.clientX, y: e.clientY };
@@ -1760,7 +1792,12 @@ export class OperationalHubScene {
       }
     };
     this._onVisibility = () => {
-      if (!document.hidden) this.clock.getDelta();
+      if (document.hidden) {
+        this._stopLoop();
+      } else {
+        this.clock.getDelta();
+        this._resumeLoop();
+      }
     };
     dom.addEventListener('pointerdown', this._onPointerDown);
     dom.addEventListener('pointermove', this._onPointerMove);
@@ -1867,11 +1904,25 @@ export class OperationalHubScene {
     this.onUpdateBadges(badges, hqPos);
   }
 
+  _stopLoop() {
+    if (this.rafId) {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = 0;
+    }
+  }
+
+  _resumeLoop() {
+    if (this.disposed || this.paused || document.hidden || this._contextLost) return;
+    if (!this.rafId && this._animateFn) {
+      this.rafId = requestAnimationFrame(this._animateFn);
+    }
+  }
+
   _startLoop() {
-    const animate = (nowMs) => {
-      if (this.disposed) return;
-      this.rafId = requestAnimationFrame(animate);
-      if (this.paused || document.hidden) return;
+    this._animateFn = (nowMs) => {
+      this.rafId = 0;
+      if (this.disposed || this.paused || document.hidden || this._contextLost) return;
+      this.rafId = requestAnimationFrame(this._animateFn);
 
       // Throttle background-only views (Login, Kanban, Chat, Settings) to ~20 FPS for silky UI & cool GPU
       if (this.backgroundOnly) {
@@ -1966,18 +2017,34 @@ export class OperationalHubScene {
       this.renderer.render(this.scene, this.camera);
       this._updateBadgeProjections();
     };
-    requestAnimationFrame(animate);
+    this._resumeLoop();
   }
 
   dispose() {
     this.disposed = true;
-    if (this.rafId) cancelAnimationFrame(this.rafId);
+    this._stopLoop();
     window.removeEventListener('resize', this._onResize);
     const dom = this.renderer.domElement;
     dom.removeEventListener('pointerdown', this._onPointerDown);
     dom.removeEventListener('pointermove', this._onPointerMove);
     dom.removeEventListener('pointerup', this._onPointerUp);
+    dom.removeEventListener('webglcontextlost', this._onContextLost, false);
+    dom.removeEventListener('webglcontextrestored', this._onContextRestored, false);
     document.removeEventListener('visibilitychange', this._onVisibility);
+    if (this.scene) {
+      this.scene.traverse((obj) => {
+        if (obj.geometry && typeof obj.geometry.dispose === 'function') {
+          obj.geometry.dispose();
+        }
+        const mats = Array.isArray(obj.material) ? obj.material : (obj.material ? [obj.material] : []);
+        mats.forEach((m) => {
+          if (m.map && typeof m.map.dispose === 'function') m.map.dispose();
+          if (typeof m.dispose === 'function') m.dispose();
+        });
+      });
+    }
+    this.dongSonTexLight?.dispose?.();
+    this.dongSonTexDark?.dispose?.();
     this.controls.dispose();
     this.renderer.dispose();
     if (dom.parentNode) dom.parentNode.removeChild(dom);

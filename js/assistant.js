@@ -23,9 +23,9 @@ import {
   formatNumber,
   isTaskOverdue,
   normalizeVN,
-} from './config.js';
-import { buildMorningBriefing, escapeHtml, refreshIcons, showToast } from './ui.js';
-import { formatBytes, renderRichBotContent } from './chatRenderer.js';
+} from './config.js?v=24';
+import { buildMorningBriefing, escapeHtml, refreshIcons, showToast } from './ui.js?v=24';
+import { formatBytes, renderRichBotContent } from './chatRenderer.js?v=24';
 
 const MAX_ATTACHMENTS = 4;
 const MAX_INLINE_BYTES = 4 * 1024 * 1024; // 4 MB
@@ -264,6 +264,8 @@ export class AssistantModal {
       const trimmed = this.conversations.slice(0, MAX_STORED_CONVS).map((c) => ({
         id: c.id,
         title: c.title,
+        taskId: c.taskId || null,
+        taskMode: c.taskMode || null,
         createdAt: c.createdAt,
         updatedAt: c.updatedAt,
         messages: (c.messages || []).slice(-MAX_STORED_MSGS_PER_CONV).map((m) => ({
@@ -287,11 +289,13 @@ export class AssistantModal {
         JSON.stringify({ activeId: this.activeConvId, list: trimmed })
       );
     } catch {
-      // Fallback: save without image previews if quota exceeded
+      // Fallback: save without image previews if quota exceeded (keep taskId/taskMode!)
       try {
         const lean = this.conversations.slice(0, 15).map((c) => ({
           id: c.id,
           title: c.title,
+          taskId: c.taskId || null,
+          taskMode: c.taskMode || null,
           createdAt: c.createdAt,
           updatedAt: c.updatedAt,
           messages: (c.messages || []).slice(-20).map((m) => ({
@@ -602,6 +606,7 @@ export class AssistantModal {
           this.card.classList.remove('is-resizing');
           window.removeEventListener('pointermove', onMove);
           window.removeEventListener('pointerup', onUp);
+          window.removeEventListener('pointercancel', onUp);
           try {
             const finalRect = this.card.getBoundingClientRect();
             localStorage.setItem(
@@ -620,6 +625,7 @@ export class AssistantModal {
 
         window.addEventListener('pointermove', onMove);
         window.addEventListener('pointerup', onUp);
+        window.addEventListener('pointercancel', onUp);
       });
     });
   }
@@ -642,6 +648,7 @@ export class AssistantModal {
         this.sidebarResizer.classList.remove('is-dragging');
         window.removeEventListener('pointermove', onMove);
         window.removeEventListener('pointerup', onUp);
+        window.removeEventListener('pointercancel', onUp);
         try {
           const w = Math.round(this.sidebar.getBoundingClientRect().width);
           localStorage.setItem(STORAGE_KEYS.CHAT_SIDEBAR_W, String(w));
@@ -652,6 +659,7 @@ export class AssistantModal {
 
       window.addEventListener('pointermove', onMove);
       window.addEventListener('pointerup', onUp);
+      window.addEventListener('pointercancel', onUp);
     });
   }
 
@@ -733,9 +741,19 @@ export class AssistantModal {
   }
 
   createNewConversation() {
-    const conv = this._createFreshConversation('Cuộc trò chuyện mới');
-    this.conversations.unshift(conv);
-    this.activeConvId = conv.id;
+    const top = this.conversations[0];
+    const isTopEmpty =
+      top &&
+      !top.taskId &&
+      top.title === 'Cuộc trò chuyện mới' &&
+      !(top.messages || []).some((m) => m.role === 'user');
+    if (isTopEmpty) {
+      this.activeConvId = top.id;
+    } else {
+      const conv = this._createFreshConversation('Cuộc trò chuyện mới');
+      this.conversations.unshift(conv);
+      this.activeConvId = conv.id;
+    }
     this.renamingConvId = null;
     this._saveConversations();
     this._renderSidebar();
@@ -1034,6 +1052,22 @@ export class AssistantModal {
       }
       conv.updatedAt = Date.now();
       this.conversations.unshift(conv);
+    } else if (task.aiResult && !String(task.aiResult).startsWith('[Lỗi tự động xử lý]')) {
+      conv.taskMode = conv.taskMode || mode;
+      const latestText = String(task.aiResult);
+      const lastMsg = (conv.messages || [])[conv.messages.length - 1];
+      if (!lastMsg || lastMsg.role !== 'bot' || lastMsg.text !== latestText) {
+        const hasExact = (conv.messages || []).some((m) => m.role === 'bot' && m.text === latestText);
+        if (!hasExact) {
+          conv.messages.push({
+            id: makeId('msg'),
+            role: 'bot',
+            text: latestText,
+            ts: Date.now(),
+          });
+          conv.updatedAt = Date.now();
+        }
+      }
     }
     this.activeConvId = conv.id;
     this.renamingConvId = null;
@@ -1214,12 +1248,22 @@ export class AssistantModal {
 
   _recordMessage(role, text, extra = {}) {
     const conv = this._getActiveConv();
+    const safeExtra = { ...extra };
+    if (Array.isArray(safeExtra.attachments)) {
+      safeExtra.attachments = safeExtra.attachments.map((a) => ({
+        name: a.name,
+        size: a.size,
+        mimeType: a.mimeType,
+        kind: a.kind,
+        previewUrl: a.kind === 'inline' && a.previewUrl && a.previewUrl.length < 40000 ? a.previewUrl : '',
+      }));
+    }
     const msg = {
       id: makeId('msg'),
       role,
       text: String(text || ''),
       ts: Date.now(),
-      ...extra,
+      ...safeExtra,
     };
     if (!Array.isArray(conv.messages)) conv.messages = [];
     conv.messages.push(msg);

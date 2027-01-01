@@ -9,7 +9,7 @@
  * - Optional ```vifu-action JSON block extraction (createTask, updateTaskStatus, openPillar, switchView)
  */
 
-import { escapeHtml, refreshIcons } from './ui.js';
+import { escapeHtml, refreshIcons } from './ui.js?v=24';
 
 const CHART_PALETTE = ['#0284c7', '#10b981', '#f97316', '#8b5cf6', '#eab308', '#e11d48', '#06b6d4', '#14b8a6'];
 
@@ -71,6 +71,13 @@ export function downloadBlob(blob, filename) {
   setTimeout(() => URL.revokeObjectURL(url), 1500);
 }
 
+function sanitizeChartColor(val, fallback = '#0284c7') {
+  const s = String(val || '').trim();
+  if (/^#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(s)) return s;
+  if (/^(rgba?|hsla?)\(\s*[\d.\s,%\/]+\)$/i.test(s)) return s;
+  return fallback;
+}
+
 export function sanitizeSvg(rawSvg) {
   const trimmed = String(rawSvg || '').trim();
   if (!/<svg[\s>]/i.test(trimmed)) return '';
@@ -81,10 +88,14 @@ export function sanitizeSvg(rawSvg) {
     const svgEl = doc.querySelector('svg');
     if (!svgEl) return '';
 
-    // Remove dangerous tags
-    svgEl.querySelectorAll('script, iframe, object, embed, foreignObject, link, meta').forEach((n) => n.remove());
+    // Remove dangerous / executable / external-resource tags
+    svgEl
+      .querySelectorAll(
+        'script, iframe, object, embed, foreignObject, link, meta, style, animate, animateTransform, animateMotion, set, use, image, audio, video, canvas, handler'
+      )
+      .forEach((n) => n.remove());
 
-    // Strip on* handlers and javascript: hrefs
+    // Strip on* handlers and unsafe href/xlink:href/src/style attributes
     const allEls = [svgEl, ...svgEl.querySelectorAll('*')];
     for (const el of allEls) {
       for (const attr of [...el.attributes]) {
@@ -92,9 +103,11 @@ export function sanitizeSvg(rawSvg) {
         const val = String(attr.value || '').trim();
         if (name.startsWith('on')) {
           el.removeAttribute(attr.name);
-        } else if ((name === 'href' || name === 'xlink:href' || name === 'src') && /^\s*javascript:/i.test(val)) {
-          el.removeAttribute(attr.name);
-        } else if (name === 'style' && /expression\s*\(|javascript:/i.test(val)) {
+        } else if (name === 'href' || name === 'xlink:href' || name === 'src') {
+          if (!/^#[A-Za-z0-9_\-:.]+$/.test(val)) {
+            el.removeAttribute(attr.name);
+          }
+        } else if (name === 'style' && /expression\s*\(|javascript:|vbscript:|data:|url\s*\(/i.test(val)) {
           el.removeAttribute(attr.name);
         }
       }
@@ -191,7 +204,7 @@ function buildChartSvg(rawSpec) {
     datasets = spec.datasets.map((ds, i) => ({
       label: String(ds.label || `Dữ liệu ${i + 1}`),
       data: Array.isArray(ds.data) ? ds.data.map((v) => Number(v) || 0) : [],
-      color: ds.color || CHART_PALETTE[i % CHART_PALETTE.length],
+      color: sanitizeChartColor(ds.color, CHART_PALETTE[i % CHART_PALETTE.length]),
     }));
   } else if (Array.isArray(spec.values)) {
     datasets = [
@@ -223,7 +236,10 @@ function buildChartSvg(rawSpec) {
       const start = angle;
       const end = angle + frac * Math.PI * 2;
       angle = end;
-      const color = (Array.isArray(spec.colors) && spec.colors[idx]) || CHART_PALETTE[idx % CHART_PALETTE.length];
+      const color = sanitizeChartColor(
+        Array.isArray(spec.colors) ? spec.colors[idx] : '',
+        CHART_PALETTE[idx % CHART_PALETTE.length]
+      );
       if (frac <= 0) return { lbl, val, frac, color, path: '' };
       if (frac >= 0.9999) {
         const path =
@@ -364,7 +380,10 @@ function buildChartSvg(rawSpec) {
           const bh = (val / niceMax) * plotH;
           const bx = padL + slotW * idx + slotW / 2 - (datasets.length * barW) / 2 + di * barW;
           const by = padT + plotH - bh;
-          const color = datasets.length === 1 && Array.isArray(spec.colors) && spec.colors[idx] ? spec.colors[idx] : ds.color;
+          const color = sanitizeChartColor(
+            datasets.length === 1 && Array.isArray(spec.colors) ? spec.colors[idx] : '',
+            ds.color
+          );
           body += `<rect x="${(bx + 2).toFixed(1)}" y="${by.toFixed(1)}" width="${Math.max(6, barW - 4).toFixed(1)}" height="${bh.toFixed(1)}" rx="5" fill="${color}" />`;
           body += `<text x="${(bx + barW / 2).toFixed(1)}" y="${(by - 6).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="700" fill="#0f294a" ${font}>${niceNumber(val)}</text>`;
         });
@@ -511,10 +530,34 @@ export function markdownToSafeHtml(rawMd) {
   return html.join('');
 }
 
+function sanitizeHtmlFragment(rawHtml) {
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(String(rawHtml || ''), 'text/html');
+  doc
+    .querySelectorAll('script, iframe, object, embed, link, meta[http-equiv], base, form, input, button, textarea, select')
+    .forEach((n) => n.remove());
+  doc.querySelectorAll('*').forEach((el) => {
+    for (const attr of [...el.attributes]) {
+      const name = attr.name.toLowerCase();
+      const val = String(attr.value || '').trim();
+      if (name.startsWith('on')) {
+        el.removeAttribute(attr.name);
+      } else if (
+        (name === 'href' || name === 'src' || name === 'xlink:href' || name === 'action' || name === 'formaction') &&
+        /^\s*(javascript:|vbscript:|data:text\/html)/i.test(val)
+      ) {
+        el.removeAttribute(attr.name);
+      } else if (name === 'style' && /expression\s*\(|javascript:|vbscript:/i.test(val)) {
+        el.removeAttribute(attr.name);
+      }
+    }
+  });
+  return doc.body ? doc.body.innerHTML : '';
+}
+
 export function buildStyledDocHtml(title, bodyContent, isWord = false) {
   const isAlreadyHtml = /<!doctype\s+html|<html[\s>]/i.test(bodyContent);
-  if (isAlreadyHtml) return bodyContent;
-  const bodyHtml = markdownToSafeHtml(bodyContent);
+  const bodyHtml = isAlreadyHtml ? sanitizeHtmlFragment(bodyContent) : markdownToSafeHtml(bodyContent);
   const wordNs = isWord ? ' xmlns:w="urn:schemas-microsoft-com:office:word"' : '';
   return `<!DOCTYPE html>
 <html lang="vi"${wordNs}>
@@ -588,7 +631,7 @@ function createMediaCard(svgMarkup, title, onToast) {
 
   const stage = document.createElement('div');
   stage.className = 'chat-media-stage';
-  stage.innerHTML = svgMarkup;
+  stage.innerHTML = sanitizeSvg(svgMarkup);
 
   card.append(head, stage);
   return card;
@@ -647,18 +690,23 @@ function createFileCard(filename, content, onToast) {
     printBtn.className = 'btn btn-primary btn-sm';
     printBtn.innerHTML = '<i data-lucide="printer"></i><span>In / Lưu PDF</span>';
     printBtn.addEventListener('click', () => {
-      const win = window.open('', '_blank', 'width=900,height=700');
+      const safeDoc = buildStyledDocHtml(safeName.replace(/\.pdf$/i, ''), content, false);
+      const blobUrl = URL.createObjectURL(new Blob([safeDoc], { type: 'text/html;charset=utf-8' }));
+      const win = window.open(blobUrl, '_blank', 'noopener,noreferrer,width=900,height=700');
       if (!win) {
+        URL.revokeObjectURL(blobUrl);
         onToast?.('Trình duyệt chặn cửa sổ bật lên. Hãy dùng nút Tải HTML.', 'error');
         return;
       }
-      win.document.open();
-      win.document.write(buildStyledDocHtml(safeName.replace(/\.pdf$/i, ''), content, false));
-      win.document.close();
       setTimeout(() => {
-        win.focus();
-        win.print();
-      }, 350);
+        try {
+          win.focus();
+          win.print();
+        } catch {
+          // Cross-origin isolated print fallback ignored
+        }
+      }, 450);
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
     });
     const htmlBtn = document.createElement('button');
     htmlBtn.type = 'button';

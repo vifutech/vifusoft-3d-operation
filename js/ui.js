@@ -14,8 +14,8 @@ import {
   formatDateVN,
   formatNumber,
   isTaskOverdue,
-} from './config.js';
-import { buildStyledDocHtml, downloadBlob, renderRichBotContent } from './chatRenderer.js';
+} from './config.js?v=24';
+import { buildStyledDocHtml, downloadBlob, renderRichBotContent } from './chatRenderer.js?v=24';
 
 export function escapeHtml(str) {
   return String(str ?? '')
@@ -1429,6 +1429,7 @@ export class TaskResultModal {
       if (!txt) return;
       const slug = String(this.currentTask?.title || 'ket-qua-linh-nhi')
         .toLowerCase()
+        .replace(/[\\/:*?"<>|]+/g, '')
         .replace(/[^a-z0-9\u00C0-\u1EF9]+/gi, '-')
         .replace(/^-+|-+$/g, '')
         .slice(0, 48);

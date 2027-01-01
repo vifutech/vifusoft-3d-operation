@@ -19,6 +19,26 @@ if (!API_URL || !ADMIN_PASSWORD) {
   process.exit(1);
 }
 
+let stopping = false;
+process.on('SIGINT', () => {
+  console.log('\n[Worker] Nhận tín hiệu SIGINT, đang dừng an toàn...');
+  stopping = true;
+});
+process.on('SIGTERM', () => {
+  console.log('\n[Worker] Nhận tín hiệu SIGTERM, đang dừng an toàn...');
+  stopping = true;
+});
+
+function sleep(ms) {
+  return new Promise((resolve) => {
+    const timer = setTimeout(resolve, ms);
+    if (stopping) {
+      clearTimeout(timer);
+      resolve();
+    }
+  });
+}
+
 async function postGas(payload) {
   const res = await fetch(API_URL, {
     method: 'POST',
@@ -26,6 +46,14 @@ async function postGas(payload) {
     body: JSON.stringify(payload),
     redirect: 'follow',
   });
+  const contentType = res.headers.get('content-type') || '';
+  if (!res.ok) {
+    throw new Error(`HTTP ${res.status} từ GAS Web App.`);
+  }
+  if (!contentType.includes('json')) {
+    const text = await res.text();
+    throw new Error(`Phản hồi không phải JSON (${contentType || 'unknown'}): ${text.slice(0, 120)}`);
+  }
   return res.json();
 }
 
@@ -40,26 +68,40 @@ async function login() {
 async function runJob(job) {
   console.log(`[Worker] Bắt đầu xử lý ${job.id} (${job.jobType}) — ${job.targetApp}: ${job.title}`);
   // Replace this hook with your local Antigravity / Playwright / ffmpeg / PDF build script
-  await new Promise((r) => setTimeout(r, 1500));
+  await sleep(1500);
   return `https://drive.google.com/#replace-with-output-for-${encodeURIComponent(job.id)}`;
 }
 
 async function loop() {
   let token = await login();
-  console.log('[Worker] Đã đăng nhập và bắt đầu theo dõi hàng đợi AI_Jobs...');
+  console.log('[Worker] Đã đăng nhập và bắt đầu theo dõi hàng đợi AI_Jobs (POST claimNextAiJob)...');
 
-  while (true) {
+  while (!stopping) {
     try {
-      const sep = API_URL.includes('?') ? '&' : '?';
-      const res = await fetch(`${API_URL}${sep}action=getPendingJobs&token=${encodeURIComponent(token)}`);
-      const data = await res.json();
+      let data = await postGas({ action: 'claimNextAiJob', token });
       if (data.code === 'UNAUTHORIZED') {
         token = await login();
         continue;
       }
-      const jobs = Array.isArray(data.jobs) ? data.jobs : [];
-      for (const job of jobs) {
-        await postGas({ action: 'updateAiJob', token, jobId: job.id, patch: { status: 'running' } });
+
+      // Fallback to POST getPendingJobs if server runs an older version without claimNextAiJob
+      if (!data.ok && /không hợp lệ/i.test(data.message || '')) {
+        const listRes = await postGas({ action: 'getPendingJobs', token });
+        if (listRes.code === 'UNAUTHORIZED') {
+          token = await login();
+          continue;
+        }
+        const firstPending = Array.isArray(listRes.jobs) ? listRes.jobs[0] : null;
+        if (firstPending) {
+          await postGas({ action: 'updateAiJob', token, jobId: firstPending.id, patch: { status: 'running' } });
+          data = { ok: true, job: firstPending };
+        } else {
+          data = { ok: true, job: null };
+        }
+      }
+
+      const job = data.job;
+      if (job && job.id) {
         try {
           const resultUrl = await runJob(job);
           await postGas({ action: 'updateAiJob', token, jobId: job.id, patch: { status: 'done', resultUrl } });
@@ -68,12 +110,14 @@ async function loop() {
           await postGas({ action: 'updateAiJob', token, jobId: job.id, patch: { status: 'failed' } });
           console.error(`[Worker] Lỗi khi xử lý ${job.id}:`, err.message);
         }
+        continue;
       }
     } catch (err) {
       console.error('[Worker] Lỗi vòng lặp poll:', err.message);
     }
-    await new Promise((r) => setTimeout(r, POLL_MS));
+    await sleep(POLL_MS);
   }
+  console.log('[Worker] Đã dừng hẳn.');
 }
 
 loop().catch((err) => {
