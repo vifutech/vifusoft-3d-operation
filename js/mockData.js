@@ -21,7 +21,7 @@ export function createMockDashboard() {
         totalApps: 12,
         releasedApps: 8,
         apps: [
-          { code: 'TON_KHO_V2', progress: 60, qaReady: true, pdfReady: true, kbReady: true, demoVideoReady: false, storeLive: false, stage: 'Hoàn thiện PDF' },
+          { code: 'TON_KHO_V2', progress: 60, qaReady: true, pdfReady: true, kbReady: true, demoVideoReady: false, storeLive: false, stage: 'Sẵn sàng phát hành' },
           { code: 'BAO_TRI_TB', progress: 100, qaReady: true, pdfReady: true, kbReady: true, demoVideoReady: true, storeLive: true, stage: 'Đang bán' },
           { code: 'SO_THU_CHI', progress: 100, qaReady: true, pdfReady: true, kbReady: true, demoVideoReady: true, storeLive: true, stage: 'Đang bán' },
           { code: 'SAN_XUAT_GON', progress: 20, qaReady: false, pdfReady: false, kbReady: true, demoVideoReady: false, storeLive: false, stage: 'Đang QA' },

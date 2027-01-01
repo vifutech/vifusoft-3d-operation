@@ -9,7 +9,7 @@
  * - Optional ```vifu-action JSON block extraction (createTask, updateTaskStatus, openPillar, switchView)
  */
 
-import { escapeHtml, refreshIcons } from './ui.js?v=24';
+import { escapeHtml, refreshIcons } from './ui.js?v=25';
 
 const CHART_PALETTE = ['#0284c7', '#10b981', '#f97316', '#8b5cf6', '#eab308', '#e11d48', '#06b6d4', '#14b8a6'];
 
@@ -534,7 +534,7 @@ function sanitizeHtmlFragment(rawHtml) {
   const parser = new DOMParser();
   const doc = parser.parseFromString(String(rawHtml || ''), 'text/html');
   doc
-    .querySelectorAll('script, iframe, object, embed, link, meta[http-equiv], base, form, input, button, textarea, select')
+    .querySelectorAll('script, style, iframe, object, embed, link, meta[http-equiv], base, form, input, button, textarea, select')
     .forEach((n) => n.remove());
   doc.querySelectorAll('*').forEach((el) => {
     for (const attr of [...el.attributes]) {
@@ -544,10 +544,11 @@ function sanitizeHtmlFragment(rawHtml) {
         el.removeAttribute(attr.name);
       } else if (
         (name === 'href' || name === 'src' || name === 'xlink:href' || name === 'action' || name === 'formaction') &&
-        /^\s*(javascript:|vbscript:|data:text\/html)/i.test(val)
+        (/^\s*(javascript:|vbscript:)/i.test(val) ||
+          (/^\s*data:/i.test(val) && !/^\s*data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(val)))
       ) {
         el.removeAttribute(attr.name);
-      } else if (name === 'style' && /expression\s*\(|javascript:|vbscript:/i.test(val)) {
+      } else if (name === 'style' && /expression\s*\(|javascript:|vbscript:|url\s*\(/i.test(val)) {
         el.removeAttribute(attr.name);
       }
     }
@@ -591,6 +592,7 @@ ${bodyHtml}
 }
 
 function createMediaCard(svgMarkup, title, onToast) {
+  const safeSvg = sanitizeSvg(svgMarkup);
   const card = document.createElement('div');
   card.className = 'chat-media-card';
   const head = document.createElement('div');
@@ -605,7 +607,7 @@ function createMediaCard(svgMarkup, title, onToast) {
   dlSvg.className = 'btn btn-glass btn-sm';
   dlSvg.innerHTML = '<i data-lucide="download"></i><span>SVG</span>';
   dlSvg.addEventListener('click', () => {
-    downloadBlob(new Blob([svgMarkup], { type: 'image/svg+xml;charset=utf-8' }), `${slugify(title)}.svg`);
+    downloadBlob(new Blob([safeSvg], { type: 'image/svg+xml;charset=utf-8' }), `${slugify(title)}.svg`);
     onToast?.('Đã tải tệp SVG.', 'success');
   });
 
@@ -616,7 +618,7 @@ function createMediaCard(svgMarkup, title, onToast) {
   dlPng.addEventListener('click', async () => {
     dlPng.disabled = true;
     try {
-      const pngBlob = await svgMarkupToPngBlob(svgMarkup, 2);
+      const pngBlob = await svgMarkupToPngBlob(safeSvg, 2);
       downloadBlob(pngBlob, `${slugify(title)}.png`);
       onToast?.('Đã xuất ảnh PNG độ phân giải cao (@2x).', 'success');
     } catch (err) {
@@ -631,7 +633,7 @@ function createMediaCard(svgMarkup, title, onToast) {
 
   const stage = document.createElement('div');
   stage.className = 'chat-media-stage';
-  stage.innerHTML = sanitizeSvg(svgMarkup);
+  stage.innerHTML = safeSvg;
 
   card.append(head, stage);
   return card;

@@ -23,9 +23,9 @@ import {
   formatNumber,
   isTaskOverdue,
   normalizeVN,
-} from './config.js?v=24';
-import { buildMorningBriefing, escapeHtml, refreshIcons, showToast } from './ui.js?v=24';
-import { formatBytes, renderRichBotContent } from './chatRenderer.js?v=24';
+} from './config.js?v=25';
+import { buildMorningBriefing, escapeHtml, refreshIcons, showToast } from './ui.js?v=25';
+import { formatBytes, renderRichBotContent } from './chatRenderer.js?v=25';
 
 const MAX_ATTACHMENTS = 4;
 const MAX_INLINE_BYTES = 4 * 1024 * 1024; // 4 MB
@@ -1558,7 +1558,7 @@ export class AssistantModal {
       const dataLeft = PILLARS.map((p) => tasks.filter((t) => t.pillarId === p.id && t.status !== 'done').length);
       const reply = `Hiện toàn hệ thống có **${done}/${tasks.length}** việc hoàn thành.\n\n\`\`\`chart\n${JSON.stringify({
         type: 'bar',
-        title: 'Tiến độ công việc 6 cụm VIFUSOFT',
+        title: 'Tiến độ công việc 6 trụ cột VIFUSOFT',
         labels,
         datasets: [
           { label: 'Đã xong', data: dataDone, color: '#10b981' },

@@ -10,7 +10,7 @@ import {
   PILLAR_MAP,
   isTaskOverdue,
   normalizeVN,
-} from './config.js?v=24';
+} from './config.js?v=25';
 
 const KANBAN_COLUMNS = [
   { id: 'todo', label: 'Chờ xử lý', icon: 'clock' },

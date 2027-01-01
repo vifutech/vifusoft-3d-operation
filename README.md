@@ -34,52 +34,56 @@ apps/OPERATIONAL_HUB/
 └── README.md                   # Tài liệu hướng dẫn cấu trúc 6 sheet & triển khai
 ```
 
-> **Logo thương hiệu:** Giao diện luôn nhúng `./assets/vifusoft-logo.svg` và tự động fallback sang `./assets/vifusoft-logo.png` (bản gốc VIFUSOFT đã có sẵn trong `assets/`). Khi có file vector `.svg`, bạn chỉ cần đặt đúng tên `./assets/vifusoft-logo.svg`.
+> **Logo thương hiệu:** Giao diện sử dụng trực tiếp logo gốc `./assets/vifusoft-logo.png` và bản cục bộ `./assets/vendor/lucide.min.js` (không phụ thuộc CDN bên thứ ba).
 
 ---
 
-## 2. Cấu trúc 5 Google Sheets (Bắt buộc dùng dấu `;` trong công thức)
+## 2. Cấu trúc 6 Google Sheets (Bắt buộc dùng dấu `;` trong công thức)
 
 Múi giờ khuyến nghị của Google Sheets: **`Asia/Ho_Chi_Minh`**.
 
 > **LƯU Ý QUAN TRỌNG VỀ CÔNG THỨC:** Theo quy chuẩn hệ sinh thái VIFUSOFT (locale Việt Nam), toàn bộ công thức trên Google Sheets **BẮT BUỘC dùng dấu chấm phẩy (`;`)** để ngăn cách tham số thay vì dấu phẩy (`,`).
 
-Bạn có thể chạy hàm `setupSpreadsheet()` trong `backend/Code.gs` để tự động tạo đủ 5 sheet sau:
+Bạn có thể chạy hàm `setupSpreadsheet()` trong `backend/Code.gs` để tự động tạo đủ 6 sheet sau:
 
 ### Sheet 1: `Tổng quan`
 | Cột | Tiêu đề | Nội dung / Công thức mẫu (dòng 2) |
 |---|---|---|
 | A | Mã trụ cột | `product_lab`, `media_hub`, `sales_orders`, `license_center`, `cskh_chatbot`, `finance_ops` |
 | B | Tên trụ cột | Tên tiếng Việt đầy đủ của 6 trụ cột |
-| C | Tổng việc | `=COUNTIF('Công việc'!$B$2:$B$1000; A2)` |
-| D | Đã hoàn thành | `=COUNTIFS('Công việc'!$B$2:$B$1000; A2; 'Công việc'!$D$2:$D$1000; "done")` |
-| E | Đang thực hiện | `=COUNTIFS('Công việc'!$B$2:$B$1000; A2; 'Công việc'!$D$2:$D$1000; "in_progress")` |
-| F | Chờ xử lý | `=COUNTIFS('Công việc'!$B$2:$B$1000; A2; 'Công việc'!$D$2:$D$1000; "todo")` |
-| G | Trễ hạn | `=COUNTIFS('Công việc'!$B$2:$B$1000; A2; 'Công việc'!$D$2:$D$1000; "<>done"; 'Công việc'!$F$2:$F$1000; "<"&TODAY(); 'Công việc'!$F$2:$F$1000; "<>")` |
+| C | Tổng việc | `=COUNTIF('Công việc'!$B$2:$B; A2)` |
+| D | Đã hoàn thành | `=COUNTIFS('Công việc'!$B$2:$B; A2; 'Công việc'!$D$2:$D; "done")` |
+| E | Đang thực hiện | `=COUNTIFS('Công việc'!$B$2:$B; A2; 'Công việc'!$D$2:$D; "in_progress")` |
+| F | Chờ xử lý | `=COUNTIFS('Công việc'!$B$2:$B; A2; 'Công việc'!$D$2:$D; "todo")` |
+| G | Trễ hạn | `=COUNTIFS('Công việc'!$B$2:$B; A2; 'Công việc'!$D$2:$D; "<>done"; 'Công việc'!$F$2:$F; "<"&NOW(); 'Công việc'!$F$2:$F; "<>")` |
 | H | Tỷ lệ hoàn thành | `=IFERROR(D2/C2; 0)` (định dạng `0%`) |
 
-### Sheet 2: `Công việc`
+### Sheet 2: `Công việc` (9 cột)
 | Cột | Tiêu đề | Giá trị hợp lệ |
 |---|---|---|
-| A | Mã tác vụ | Tự sinh `TK-XXXX` |
+| A | Mã tác vụ | Tự sinh duy nhất `TK-XXXX` |
 | B | Mã trụ cột | `product_lab` / `media_hub` / `sales_orders` / `license_center` / `cskh_chatbot` / `finance_ops` |
 | C | Tiêu đề tác vụ | Văn bản ngắn gọn |
 | D | Trạng thái | `todo` / `in_progress` / `done` |
 | E | Mức ưu tiên | `high` / `medium` / `low` |
-| F | Hạn hoàn thành | `yyyy-MM-dd` |
-| G | Ghi chú | Mô tả chi tiết |
+| F | Hạn hoàn thành | `yyyy-MM-dd` hoặc `yyyy-MM-dd hh:mm` |
+| G | Ghi chú | Mô tả chi tiết (có thể gắn `[AI: Gemini]` hoặc `[AI: Antigravity]`) |
 | H | Cập nhật lúc | ISO timestamp |
+| I | Kết quả AI | Toàn văn kết quả sạch do Linh Nhi (Gemini) hoặc Gravity ghi lại |
 
-### Sheet 3: `Sản phẩm & Truyền thông`
+### Sheet 3: `Sản phẩm & Truyền thông` (10 cột)
 | Cột | Tiêu đề | Ví dụ |
 |---|---|---|
 | A | Nhóm | `product_lab` hoặc `media_hub` |
 | B | Mã chỉ số | `TON_KHO_V2` hoặc `youtubeViews`, `facebookViews`, `tiktokViews`, `scheduledPosts`, `demoVideos` |
 | C | Tên hiển thị | `Lượt xem YouTube` |
 | D | Giá trị số | `% tiến độ` (0–100) cho app, hoặc số views |
-| E | PDF sẵn sàng | `TRUE` / `FALSE` (cho dòng `product_lab`) |
-| F | KB sẵn sàng | `TRUE` / `FALSE` (cho dòng `product_lab`) |
-| G | Ghi chú / Giai đoạn | Ví dụ: `Hoàn thiện PDF` |
+| E | PDF sẵn sàng | `1` / `0` (hoặc `TRUE` / `FALSE`) |
+| F | KB sẵn sàng | `1` / `0` (hoặc `TRUE` / `FALSE`) |
+| G | Ghi chú / Giai đoạn | Ví dụ: `Sẵn sàng phát hành` |
+| H | QA sẵn sàng | `1` / `0` |
+| I | Video Demo | `1` / `0` |
+| J | Đang bán | `1` / `0` |
 
 ### Sheet 4: `Đơn hàng & Bản quyền`
 Lưu các mã chỉ số của `sales_orders` (`appsSold`, `revenueMonth`, `websiteOrders`, `pendingOrders`) và `license_center` (`totalKeysIssued`, `activeKeys`, `expiringSoon`, `activationErrors`).

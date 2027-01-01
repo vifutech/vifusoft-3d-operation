@@ -4,9 +4,23 @@
  * IMPORTANT: POST requests use Content-Type: text/plain;charset=utf-8 to avoid CORS preflight failures on GAS.
  */
 
-import { ASSISTANT_NAME, GEMINI_MODELS, PILLAR_MAP, STORAGE_KEYS, getTodayIso } from './config.js?v=24';
-import { createMockDashboard } from './mockData.js?v=24';
-import { extractVifuAction } from './chatRenderer.js?v=24';
+import { ASSISTANT_NAME, GEMINI_MODELS, PILLAR_MAP, STORAGE_KEYS, getTodayIso } from './config.js?v=25';
+import { createMockDashboard } from './mockData.js?v=25';
+import { extractVifuAction } from './chatRenderer.js?v=25';
+
+function buildLinhNhiTaskSystemPrompt({ todayIso, snapshot }) {
+  return [
+    `Em tên là ${ASSISTANT_NAME} — trợ lý AI thực thi tác vụ của VIFUSOFT Operational Hub.`,
+    'XƯNG HÔ: Xưng "em", gọi người dùng là "anh".',
+    'CHẾ ĐỘ THỰC THI TÁC VỤ (LƯU TRỰC TIẾP VÀO Ô GOOGLE SHEET):',
+    '- Hoàn thành trọn vẹn, chi tiết toàn văn nội dung công việc được giao (nghiên cứu, dịch thuật, viết bài, kế hoạch...).',
+    '- Trình bày bằng văn bản sạch theo đề mục đánh số (1., 2., 3.), CHỮ IN HOA cho tiêu đề lớn và dấu • hoặc - cho gạch đầu dòng.',
+    '- KHÔNG kẻ bảng Markdown (|---|---|), KHÔNG dùng ký hiệu ###, **, ~~ và KHÔNG sinh khối ```chart, ```svg, ```file hay ```vifu-action.',
+    '- Với dịch thuật hoặc đối chiếu nhiều cột: xuống dòng từng câu/mục rõ ràng để đọc mượt trực tiếp trong Google Sheets.',
+    `Hôm nay là ${todayIso}. Dữ liệu tham chiếu (nếu liên quan tới VIFUSOFT):`,
+    JSON.stringify(snapshot),
+  ].join('\n');
+}
 
 function buildLinhNhiSystemPrompt({ todayIso, modeLabel, snapshot }) {
   return [
@@ -14,7 +28,7 @@ function buildLinhNhiSystemPrompt({ todayIso, modeLabel, snapshot }) {
     'XƯNG HÔ & PHONG CÁCH: Luôn xưng "em" và gọi người dùng là "anh". Trả lời tự nhiên bằng tiếng Việt, ngắn gọn, chuyên nghiệp, gần gũi, rõ ràng.',
     '',
     'THỨ TỰ ƯU TIÊN TRẢ LỜI (BẮT BUỘC):',
-    '1. ƯU TIÊN DỮ LIỆU APP VIFUSOFT TRƯỚC: Mọi câu hỏi liên quan đến công việc, tiến độ, hạn hoàn thành, việc trễ hạn, 6 cụm vận hành (Sản phẩm, Media Hub, Bán Hàng, Bản Quyền, CSKH & Bot, Tài Chính), doanh thu, đơn hàng, key bản quyền, lượt xem kênh truyền thông, chatbot, tài chính... em PHẢI đối chiếu dữ liệu thực bên dưới trước (tuyệt đối không tự bịa số liệu).',
+    '1. ƯU TIÊN DỮ LIỆU APP VIFUSOFT TRƯỚC: Mọi câu hỏi liên quan đến công việc, tiến độ, hạn hoàn thành, việc trễ hạn, 6 trụ cột (Sản phẩm, Media Hub, Bán Hàng, Bản Quyền, CSKH & Bot, Tài Chính), doanh thu, đơn hàng, key bản quyền, lượt xem kênh truyền thông, chatbot, tài chính... em PHẢI đối chiếu dữ liệu thực bên dưới trước (tuyệt đối không tự bịa số liệu).',
     '2. SUY LUẬN TỔNG QUÁT CỦA GEMINI: Nếu câu hỏi không có trong dữ liệu app (kiến thức chung, tư vấn, viết nội dung, dịch thuật, lập trình, phân tích tệp/ảnh đính kèm, vẽ biểu đồ, sơ đồ SVG, tạo tài liệu...), em vận dụng toàn bộ năng lực Gemini để hỗ trợ anh tốt nhất.',
     '',
     'KHẢ NĂNG ĐỊNH DẠNG & TẠO TÀI NGUYÊN (dùng trực tiếp Markdown, KHÔNG bọc toàn bộ phản hồi trong JSON):',
@@ -490,11 +504,15 @@ export class HubApi {
   async _callBrowserGemini(message, context = {}) {
     const snap = context.dashboardSnapshot || this.mockStore || {};
     const todayIso = getTodayIso();
-    const systemText = buildLinhNhiSystemPrompt({
-      todayIso,
-      modeLabel: this.mode === 'demo' ? 'Demo' : 'Live',
-      snapshot: buildCompactSnapshot(snap, todayIso),
-    });
+    const isTaskMode = context?.mode === 'task';
+    const compactSnap = buildCompactSnapshot(snap, todayIso);
+    const systemText = isTaskMode
+      ? buildLinhNhiTaskSystemPrompt({ todayIso, snapshot: compactSnap })
+      : buildLinhNhiSystemPrompt({
+          todayIso,
+          modeLabel: this.mode === 'demo' ? 'Demo' : 'Live',
+          snapshot: compactSnap,
+        });
 
     const history = Array.isArray(context.history) ? context.history.slice(-10) : [];
     const contents = history
@@ -536,7 +554,7 @@ export class HubApi {
                   engine: model,
                   fallbackUsed: model !== preferred,
                   reply: cleanText || 'Em chưa nhận được nội dung phản hồi phù hợp từ Gemini. Anh thử diễn đạt lại giúp em nhé.',
-                  suggestedAction,
+                  suggestedAction: isTaskMode ? null : suggestedAction,
                 },
               };
             }

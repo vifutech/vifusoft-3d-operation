@@ -328,8 +328,8 @@ export function createBuildingTexture(id, onReady) {
     img.onerror = () => { bReady = true; renderCenter(); };
     logoImg.onload = () => { lReady = true; renderCenter(); };
     logoImg.onerror = () => { lReady = true; renderCenter(); };
-    img.src = `./assets/buildings/center.png?v=24`;
-    logoImg.src = `./assets/vifusoft-logo.png?v=24`;
+    img.src = `./assets/buildings/center.png?v=25`;
+    logoImg.src = `./assets/vifusoft-logo.png?v=25`;
   } else {
     img.onload = () => {
       ctx.clearRect(0, 0, size, size);
@@ -346,7 +346,7 @@ export function createBuildingTexture(id, onReady) {
     img.onerror = () => {
       if (typeof onReady === 'function') onReady();
     };
-    img.src = `./assets/buildings/${id}.png?v=24`;
+    img.src = `./assets/buildings/${id}.png?v=25`;
   }
 
   return tex;

@@ -9,15 +9,15 @@
 
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { PILLARS } from './config.js?v=24';
-import { createBuildingTexture } from './buildings.js?v=24';
+import { PILLARS } from './config.js?v=25';
+import { createBuildingTexture } from './buildings.js?v=25';
 
 const PILLAR_R = 14.8;
 const BUILD_SIZE = 5.5;
 const CENTER_SIZE = 11.4;
 const GROUND_FRAC = 0.16;
-const DEFAULT_CAMERA_POS = new THREE.Vector3(8.5, 16.8, 40.5);
-const DEFAULT_TARGET = new THREE.Vector3(-1.0, 1.5, 0);
+const DEFAULT_CAMERA_POS = new THREE.Vector3(3.6, 16.8, 43.5);
+const DEFAULT_TARGET = new THREE.Vector3(-6.2, 1.5, 0);
 
 function createGlowTexture(inner, mid, outer = 'rgba(0,0,0,0)') {
   const size = 128;

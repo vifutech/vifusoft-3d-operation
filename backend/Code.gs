@@ -606,14 +606,25 @@ function handleChangePassword_(currentPassword, newPassword) {
   }
   const newSalt = Utilities.getUuid().replace(/-/g, '');
   const newHash = computeSha256Hex_(newSalt + ':' + next);
+  const newEpoch = Date.now();
   props.setProperties({
     ADMIN_PASSWORD_SALT: newSalt,
     ADMIN_PASSWORD_HASH: newHash,
-    AUTH_EPOCH: String(Date.now()),
+    AUTH_EPOCH: String(newEpoch),
   });
+  // Issue fresh token for the current admin session so they stay logged in while old sessions expire
+  const newToken = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
+  const expiresAt = newEpoch + SESSION_TTL_SECONDS * 1000;
+  CacheService.getScriptCache().put(
+    'vifu_sess_' + newToken,
+    JSON.stringify({ exp: expiresAt, iat: newEpoch }),
+    SESSION_TTL_SECONDS
+  );
   return {
     ok: true,
-    message: 'Đã đổi mật khẩu đăng nhập thành công. Các phiên cũ đã bị vô hiệu hóa.',
+    token: newToken,
+    expiresAt: expiresAt,
+    message: 'Đã đổi mật khẩu đăng nhập thành công. Các thiết bị khác đã bị đăng xuất.',
   };
 }
 
@@ -867,14 +878,16 @@ function updateAiJob_(jobId, patch) {
   const rowIdx = rowOffset + 2;
   const current = sh.getRange(rowIdx, 1, 1, 8).getValues()[0];
   const nowIso = new Date().toISOString();
-  const nextTitle = patch.title !== undefined ? escapeSheetText_(String(patch.title).trim()) : current[3];
-  const nextStatus = patch.status !== undefined ? String(patch.status) : current[4];
-  const nextResultUrl = patch.resultUrl !== undefined ? escapeSheetText_(String(patch.resultUrl).trim()) : current[5];
+  const nextJobType = escapeSheetText_(patch.jobType !== undefined ? String(patch.jobType) : String(current[1] || ''));
+  const nextTargetApp = escapeSheetText_(patch.targetApp !== undefined ? String(patch.targetApp) : String(current[2] || ''));
+  const nextTitle = escapeSheetText_(patch.title !== undefined ? String(patch.title).trim() : String(current[3] || ''));
+  const nextStatus = patch.status !== undefined ? String(patch.status) : String(current[4] || '');
+  const nextResultUrl = escapeSheetText_(patch.resultUrl !== undefined ? String(patch.resultUrl).trim() : String(current[5] || ''));
   sh.getRange(rowIdx, 1, 1, 8).setValues([
     [
       current[0],
-      patch.jobType !== undefined ? escapeSheetText_(String(patch.jobType)) : current[1],
-      patch.targetApp !== undefined ? escapeSheetText_(String(patch.targetApp)) : current[2],
+      nextJobType,
+      nextTargetApp,
       nextTitle,
       nextStatus,
       nextResultUrl,
@@ -909,18 +922,22 @@ function updateAiJob_(jobId, patch) {
 function readTasks_(ss, tz) {
   const sh = ss.getSheetByName(SHEETS.TASKS);
   if (!sh || sh.getLastRow() <= 1) return [];
+  const rowCount = sh.getLastRow() - 1;
   const colCount = Math.min(Math.max(sh.getLastColumn(), 8), 9);
-  const rows = sh.getRange(2, 1, sh.getLastRow() - 1, colCount).getValues();
+  const rows = sh.getRange(2, 1, rowCount, colCount).getValues();
+  const dueFormats = sh.getRange(2, 6, rowCount, 1).getNumberFormats();
   return rows
-    .filter((r) => r[0] || r[2])
-    .map((r) => {
+    .map((r, idx) => ({ r, fmt: String((dueFormats[idx] && dueFormats[idx][0]) || '') }))
+    .filter(({ r }) => r[0] || r[2])
+    .map(({ r, fmt }) => {
       let dueStr = '';
       if (r[5] instanceof Date) {
         const hhmm = Utilities.formatDate(r[5], tz, 'HH:mm');
-        dueStr =
-          hhmm !== '00:00'
-            ? Utilities.formatDate(r[5], tz, "yyyy-MM-dd'T'HH:mm")
-            : Utilities.formatDate(r[5], tz, 'yyyy-MM-dd');
+        const hasExplicitTimeFormat = /hh|mm/i.test(fmt.replace(/yyyy|yy|mm(?=-|\/|$)/gi, (m) => (m.toLowerCase() === 'mm' ? '' : m)));
+        const hasTime = hasExplicitTimeFormat ? /hh/i.test(fmt) : (hhmm !== '00:00' && hhmm !== '23:59');
+        dueStr = hasTime
+          ? Utilities.formatDate(r[5], tz, "yyyy-MM-dd'T'HH:mm")
+          : Utilities.formatDate(r[5], tz, 'yyyy-MM-dd');
       } else {
         const raw = String(r[5] || '').trim();
         dueStr = raw.indexOf('T') !== -1 ? raw.slice(0, 16) : raw.slice(0, 10);
@@ -1094,8 +1111,8 @@ function updateTask_(taskId, patch) {
     }
   }
 
-  const nextTitle = patch.title !== undefined ? escapeSheetText_(String(patch.title).trim()) : current[2];
-  const nextAiResult = patch.aiResult !== undefined ? sanitizeAiResult_(patch.aiResult) : String(current[8] || '');
+  const nextTitle = escapeSheetText_(patch.title !== undefined ? String(patch.title).trim() : String(current[2] || ''));
+  const nextAiResult = patch.aiResult !== undefined ? sanitizeAiResult_(patch.aiResult) : sanitizeAiResult_(current[8] || '');
 
   sh.getRange(rowIdx, 1, 1, 9).setValues([
     [
@@ -1456,7 +1473,7 @@ function handleAssistant_(message, context) {
     : 'Em tên là Linh Nhi — trợ lý AI điều hành thông minh của hệ sinh thái VIFUSOFT 3D Operational Hub.\n' +
       'XƯNG HÔ & PHONG CÁCH: Luôn xưng "em" và gọi người dùng là "anh". Trả lời tự nhiên bằng tiếng Việt, ngắn gọn, chuyên nghiệp, gần gũi, rõ ràng.\n\n' +
       'THỨ TỰ ƯU TIÊN TRẢ LỜI (BẮT BUỘC):\n' +
-      '1. ƯU TIÊN DỮ LIỆU APP VIFUSOFT TRƯỚC: Mọi câu hỏi liên quan đến công việc, tiến độ, hạn hoàn thành, việc trễ hạn, 6 cụm vận hành (Sản phẩm, Media Hub, Bán Hàng, Bản Quyền, CSKH & Bot, Tài Chính), doanh thu, đơn hàng, key bản quyền, lượt xem, chatbot, tài chính... em PHẢI đối chiếu dữ liệu thực bên dưới trước (tuyệt đối không tự bịa số liệu).\n' +
+      '1. ƯU TIÊN DỮ LIỆU APP VIFUSOFT TRƯỚC: Mọi câu hỏi liên quan đến công việc, tiến độ, hạn hoàn thành, việc trễ hạn, 6 trụ cột (Sản phẩm, Media Hub, Bán Hàng, Bản Quyền, CSKH & Bot, Tài Chính), doanh thu, đơn hàng, key bản quyền, lượt xem, chatbot, tài chính... em PHẢI đối chiếu dữ liệu thực bên dưới trước (tuyệt đối không tự bịa số liệu).\n' +
       '2. SUY LUẬN TỔNG QUÁT CỦA GEMINI: Nếu câu hỏi không có trong dữ liệu app (kiến thức chung, tư vấn, viết nội dung, dịch thuật, lập trình, phân tích tệp/ảnh đính kèm, vẽ biểu đồ, sơ đồ SVG, tạo tài liệu...), em vận dụng toàn bộ năng lực Gemini để hỗ trợ anh tốt nhất.\n\n' +
       'KHẢ NĂNG ĐỊNH DẠNG & TẠO TÀI NGUYÊN (dùng trực tiếp Markdown, KHÔNG bọc toàn bộ phản hồi trong JSON):\n' +
       '- Định dạng tự nhiên: VIẾT HOA tiêu đề khi cần, **in đậm**, *in nghiêng*, ~~gạch ngang~~, `mã nội tuyến`, danh sách, bảng biểu Markdown, trích dẫn `>`, khối code.\n' +

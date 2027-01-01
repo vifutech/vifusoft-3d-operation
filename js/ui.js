@@ -14,8 +14,8 @@ import {
   formatDateVN,
   formatNumber,
   isTaskOverdue,
-} from './config.js?v=24';
-import { buildStyledDocHtml, downloadBlob, renderRichBotContent } from './chatRenderer.js?v=24';
+} from './config.js?v=25';
+import { buildStyledDocHtml, downloadBlob, renderRichBotContent } from './chatRenderer.js?v=25';
 
 export function escapeHtml(str) {
   return String(str ?? '')
@@ -445,14 +445,19 @@ export class PillarDrawer {
   }
 
   close() {
-    if (!this.activePillarId) return;
+    const hadOpen = Boolean(this.activePillarId);
     this.activePillarId = null;
-    this.drawerEl.classList.add('is-closing');
-    this.backdropEl.classList.add('hidden');
-    this.drawerEl.setAttribute('aria-hidden', 'true');
+    this.backdropEl?.classList.add('hidden');
+    this.drawerEl?.setAttribute('aria-hidden', 'true');
+    if (!hadOpen) {
+      this.drawerEl?.classList.add('hidden');
+      this.drawerEl?.classList.remove('is-closing');
+      return;
+    }
+    this.drawerEl?.classList.add('is-closing');
     setTimeout(() => {
       if (!this.activePillarId) {
-        this.drawerEl.classList.add('hidden');
+        this.drawerEl?.classList.add('hidden');
       }
     }, 260);
     this.onClose();

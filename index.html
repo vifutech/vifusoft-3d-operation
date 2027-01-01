@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>VIFUSOFT 3D Operational Hub</title>
-  <link rel="icon" type="image/png" href="./assets/vifusoft-logo.png?v=24" />
+  <link rel="icon" type="image/png" href="./assets/vifusoft-logo.png?v=25" />
 
   <!-- Google Fonts: Be Vietnam Pro -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -14,8 +14,8 @@
     rel="stylesheet"
   />
 
-  <!-- Lucide Icons (fixed version + SRI for stability & integrity) -->
-  <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" integrity="sha384-uTYyvsSSUZeaPhb5RbKlQa0zY/WpX/QHfvg2mczXyBQOpkWPEDy9lczyp+w7SKXu" crossorigin="anonymous" defer></script>
+  <!-- Lucide Icons (vendored local copy for zero CDN failure & integrity) -->
+  <script src="./assets/vendor/lucide.min.js?v=25" defer></script>
 
   <!-- Three.js ES Module Import Map -->
   <script type="importmap">
@@ -27,7 +27,7 @@
     }
   </script>
 
-  <link rel="stylesheet" href="./css/styles.css?v=23" />
+  <link rel="stylesheet" href="./css/styles.css?v=25" />
 </head>
 <body>
   <!-- Fullscreen WebGL 3D Canvas Container -->
@@ -92,7 +92,7 @@
       <a href="#top" class="brand-lockup" id="brand-home-link" title="Về góc nhìn tổng quan 3D">
         <span class="brand-logo-wrap">
           <img
-            src="./assets/vifusoft-logo.png?v=24"
+            src="./assets/vifusoft-logo.png?v=25"
             alt="VIFUSOFT"
             class="brand-logo"
           />
@@ -418,7 +418,7 @@
       <div class="login-card-anchor">
         <!-- Thạch Hạo leaning effortlessly against the left edge of the Login Card (height matches card) -->
         <div id="login-character-left" class="login-character-left" aria-hidden="true">
-          <img src="./assets/login/thach-hao.png?v=24" alt="Thạch Hạo" class="login-character-img" />
+          <img src="./assets/login/thach-hao.png?v=25" alt="Thạch Hạo" class="login-character-img" />
         </div>
 
         <div class="login-card-neon-wrap">
@@ -446,7 +446,7 @@
           <div class="login-brand">
         <div class="login-logo-ring">
           <img
-            src="./assets/vifusoft-logo.png?v=24"
+            src="./assets/vifusoft-logo.png?v=25"
             alt="VIFUSOFT"
             class="brand-logo login-logo"
           />
@@ -980,7 +980,7 @@
     <button id="assistant-fab" type="button" class="assistant-orb-btn" title="Mở trợ lý Linh Nhi (Ctrl+K)" aria-label="Mở trợ lý Linh Nhi">
       <img
         id="assistant-avatar-img"
-        src="./assets/linh-nhi-avatar.jpg?v=24"
+        src="./assets/linh-nhi-avatar.jpg?v=25"
         alt="Linh Nhi"
         decoding="async"
         class="assistant-orb-img"
@@ -1038,7 +1038,7 @@
                 <i data-lucide="panel-left"></i>
               </button>
               <h2 class="modal-title assistant-title-wrap">
-                <img src="./assets/linh-nhi-avatar.jpg?v=24" alt="Linh Nhi" decoding="async" class="assistant-header-avatar" />
+                <img src="./assets/linh-nhi-avatar.jpg?v=25" alt="Linh Nhi" decoding="async" class="assistant-header-avatar" />
                 <span id="assistant-modal-name">Linh Nhi</span>
               </h2>
               <select id="assistant-model-select" class="assistant-model-select compact-model-select" aria-label="Chọn model Gemini"></select>
@@ -1125,6 +1125,6 @@
   <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
 
   <!-- Main ES Module Entry -->
-  <script type="module" src="./js/app.js?v=24"></script>
+  <script type="module" src="./js/app.js?v=25"></script>
 </body>
 </html>

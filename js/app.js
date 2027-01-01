@@ -2,12 +2,12 @@
  * VIFUSOFT 3D Operational Hub — Main Application Controller
  */
 
-import { ASSISTANT_NAME, PILLARS, PILLAR_MAP, DEFAULT_SETTINGS, STORAGE_KEYS, restoreGlassSettings } from './config.js?v=24';
-import { HubApi } from './api.js?v=24';
-import { OperationalHubScene } from './scene3d.js?v=24';
-import { KanbanView } from './kanban.js?v=24';
-import { AssistantModal } from './assistant.js?v=24';
-import { VoiceController } from './voice.js?v=24';
+import { ASSISTANT_NAME, PILLARS, PILLAR_MAP, DEFAULT_SETTINGS, STORAGE_KEYS, restoreGlassSettings } from './config.js?v=25';
+import { HubApi } from './api.js?v=25';
+import { OperationalHubScene } from './scene3d.js?v=25';
+import { KanbanView } from './kanban.js?v=25';
+import { AssistantModal } from './assistant.js?v=25';
+import { VoiceController } from './voice.js?v=25';
 import {
   AlertsPopover,
   BadgeOverlay,
@@ -20,7 +20,7 @@ import {
   setButtonLoading,
   showToast,
   updateOverviewHud,
-} from './ui.js?v=24';
+} from './ui.js?v=25';
 
 function loadSettings() {
   const rawInterval = Number(localStorage.getItem(STORAGE_KEYS.REFRESH_INTERVAL) || DEFAULT_SETTINGS.refreshInterval);
@@ -473,6 +473,9 @@ class OperationalHubApp {
       setButtonLoading(this.changePwBtn, true, 'Đang cập nhật…');
       try {
         const res = await this.api.changePassword(cur, next);
+        if (res.token && res.expiresAt) {
+          this.api.saveSession(res.token, res.expiresAt);
+        }
         if (this.settingPwCurrent) this.settingPwCurrent.value = '';
         if (this.settingPwNew) this.settingPwNew.value = '';
         if (this.settingPwConfirm) this.settingPwConfirm.value = '';
